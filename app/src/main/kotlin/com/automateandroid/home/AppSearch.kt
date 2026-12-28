@@ -1,7 +1,7 @@
 package com.automateandroid.home
 
 import com.automateandroid.phone.InstalledApp
-import java.text.Normalizer
+import com.automateandroid.phone.simplified
 
 /** Apps whose name contains [query]. Names with a word starting with it come first. */
 fun searchApps(apps: List<InstalledApp>, query: String): List<InstalledApp> {
@@ -12,7 +12,3 @@ fun searchApps(apps: List<InstalledApp>, query: String): List<InstalledApp> {
         .partition { " $wanted" in " " + it.label.simplified() }
     return wordStart + elsewhere
 }
-
-private val accents = Regex("\\p{InCombiningDiacriticalMarks}+")
-
-private fun String.simplified() = Normalizer.normalize(this, Normalizer.Form.NFD).replace(accents, "").lowercase()

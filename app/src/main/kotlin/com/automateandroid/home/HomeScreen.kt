@@ -51,6 +51,9 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.automateandroid.R
+import com.automateandroid.brain.Command
+import com.automateandroid.brain.PhoneRules
+import com.automateandroid.call.rememberCaller
 import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.PhoneControl
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +70,8 @@ fun HomeScreen(phone: PhoneControl, homePresses: Int) {
     val apps by remember(phone) { phone.installedApps() }.collectAsStateWithLifecycle(initialValue = null)
     var query by rememberSaveable { mutableStateOf("") }
     var isHome by remember { mutableStateOf(phone.isDefaultHome()) }
+    val command = remember(query) { PhoneRules.understand(query) }
+    val call = rememberCaller(phone, homePresses)
     val shown = remember(apps, query) { apps?.let { searchApps(it, query) } }
 
     fun clearSearch() {
@@ -79,6 +84,13 @@ fun HomeScreen(phone: PhoneControl, homePresses: Int) {
             clearSearch()
         } else {
             Toast.makeText(context, context.getString(R.string.cannot_open, app.label), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun run(command: Command) {
+        clearSearch()
+        when (command) {
+            is Command.Call -> call(command.who)
         }
     }
 
@@ -103,7 +115,7 @@ fun HomeScreen(phone: PhoneControl, homePresses: Int) {
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text(stringResource(R.string.search_apps)) },
+                placeholder = { Text(stringResource(R.string.command_hint)) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         TextButton(onClick = { query = "" }) { Text(stringResource(R.string.clear_search)) }
@@ -113,10 +125,17 @@ fun HomeScreen(phone: PhoneControl, homePresses: Int) {
                 shape = MaterialTheme.shapes.extraLarge,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = {
-                    if (query.isNotBlank()) shown?.firstOrNull()?.let(::open)
+                    when {
+                        command != null -> run(command)
+                        query.isNotBlank() -> shown?.firstOrNull()?.let(::open)
+                    }
                 }),
             )
-            if (shown != null && shown.isEmpty() && query.isNotBlank()) {
+            if (command is Command.Call) {
+                Button({ run(command) }, Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                    Text(stringResource(R.string.suggest_call, command.who), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            } else if (shown != null && shown.isEmpty() && query.isNotBlank()) {
                 Text(
                     stringResource(R.string.no_apps_found, query.trim()),
                     Modifier.fillMaxWidth().padding(32.dp),

@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Automateandroid"
-include(":app", ":phone-control")
+include(":app", ":brain", ":phone-control")

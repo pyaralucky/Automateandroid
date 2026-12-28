@@ -28,6 +28,18 @@ interface PhoneControl {
     /** Opens the phone's settings page for this app, where it can be uninstalled. */
     fun openAppInfo(app: InstalledApp): Boolean
 
+    /** Opens the settings page of this assistant, where its permissions can be changed. */
+    fun openOwnAppInfo(): Boolean
+
+    /** The numbers of every contact that matches [name]. Needs the contacts permission. */
+    suspend fun findContacts(name: String): List<PhoneEntry>
+
+    /**
+     * Calls [number] at once, so confirm with the user first. Without the phone permission it opens
+     * the phone app with the number filled in instead.
+     */
+    fun call(number: String): Boolean
+
     fun isDefaultHome(): Boolean
 
     /** Opens the phone's own screen for choosing the home app. */

@@ -1,7 +1,5 @@
 package com.automateandroid.home
 
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.test.assertIsDisplayed
@@ -13,9 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
-import com.automateandroid.phone.InstalledApp
-import com.automateandroid.phone.PhoneControl
-import kotlinx.coroutines.flow.MutableStateFlow
+import com.automateandroid.FakePhone
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -84,17 +80,4 @@ class HomeScreenTest {
         compose.onNodeWithText("Change home app").performClick()
         assertEquals(listOf("home settings"), phone.log)
     }
-}
-
-private class FakePhone : PhoneControl {
-    val apps = MutableStateFlow(listOf(app("Camera"), app("Maps")))
-    val log = mutableListOf<String>()
-    var home = false
-
-    override fun installedApps() = apps
-    override fun icon(app: InstalledApp) = ColorDrawable(Color.RED)
-    override fun open(app: InstalledApp) = log.add("open ${app.label}")
-    override fun openAppInfo(app: InstalledApp) = log.add("info ${app.label}")
-    override fun isDefaultHome() = home
-    override fun openHomeAppSettings() = log.add("home settings")
 }
