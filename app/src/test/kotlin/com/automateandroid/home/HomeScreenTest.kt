@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import com.automateandroid.FakePhone
+import com.automateandroid.FakeSpeech
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -25,7 +26,7 @@ class HomeScreenTest {
     private val phone = FakePhone()
     private val homePresses = mutableIntStateOf(0)
 
-    private fun show() = compose.setContent { MaterialTheme { HomeScreen(phone, homePresses.intValue) } }
+    private fun show() = compose.setContent { MaterialTheme { HomeScreen(phone, FakeSpeech(), homePresses.intValue) } }
 
     private val searchBox get() = compose.onNode(hasSetTextAction())
 

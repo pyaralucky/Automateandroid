@@ -33,15 +33,15 @@ import com.automateandroid.phone.PhoneEntry
 import kotlinx.coroutines.launch
 
 /**
- * Shows the cards for a call and returns the function that starts one. Permissions are asked for
- * here, the first time each is needed. [homePresses] going up closes any open card.
+ * Shows the cards for a call and returns the function that starts one, given the ways the name could
+ * have been heard. Permissions are asked for here, the first time each is needed. [homePresses] going up closes any open card.
  */
 @Composable
-fun rememberCaller(phone: PhoneControl, homePresses: Int): (who: String) -> Unit {
+fun rememberCaller(phone: PhoneControl, homePresses: Int): (options: List<String>) -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val flow = remember(phone) { CallFlow(phone) }
-    var waitingName by remember { mutableStateOf<String?>(null) }
+    var waitingNames by remember { mutableStateOf<List<String>?>(null) }
     var agreedNumber by remember { mutableStateOf<String?>(null) }
 
     fun allowed(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -51,9 +51,9 @@ fun rememberCaller(phone: PhoneControl, homePresses: Int): (who: String) -> Unit
     }
 
     val askContacts = rememberLauncherForActivityResult(RequestPermission()) { granted ->
-        val who = waitingName
-        waitingName = null
-        if (!granted) flow.contactsRefused() else if (who != null) scope.launch { flow.start(who) }
+        val options = waitingNames
+        waitingNames = null
+        if (!granted) flow.contactsRefused() else if (options != null) scope.launch { flow.start(options) }
     }
     val askPhone = rememberLauncherForActivityResult(RequestPermission()) {
         // Also when refused: the phone app then opens with the number filled in.
@@ -82,11 +82,11 @@ fun rememberCaller(phone: PhoneControl, homePresses: Int): (who: String) -> Unit
         onClose = flow::close,
     )
 
-    return { who ->
-        if (!flow.needsContacts(who) || allowed(Manifest.permission.READ_CONTACTS)) {
-            scope.launch { flow.start(who) }
+    return { options ->
+        if (!flow.needsContacts(options) || allowed(Manifest.permission.READ_CONTACTS)) {
+            scope.launch { flow.start(options) }
         } else {
-            waitingName = who
+            waitingNames = options
             askContacts.launch(Manifest.permission.READ_CONTACTS)
         }
     }

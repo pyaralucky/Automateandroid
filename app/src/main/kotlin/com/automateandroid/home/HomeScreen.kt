@@ -19,9 +19,12 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LargeFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -42,6 +45,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -56,13 +60,15 @@ import com.automateandroid.brain.PhoneRules
 import com.automateandroid.call.rememberCaller
 import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.PhoneControl
+import com.automateandroid.phone.SpeechInput
+import com.automateandroid.voice.rememberListener
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private val IconSize = 52.dp
 
 @Composable
-fun HomeScreen(phone: PhoneControl, homePresses: Int) {
+fun HomeScreen(phone: PhoneControl, speech: SpeechInput, homePresses: Int) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     val grid = rememberLazyGridState()
@@ -90,8 +96,14 @@ fun HomeScreen(phone: PhoneControl, homePresses: Int) {
     fun run(command: Command) {
         clearSearch()
         when (command) {
-            is Command.Call -> call(command.who)
+            is Command.Call -> call(listOf(command.who))
         }
+    }
+
+    val listen = rememberListener(speech, homePresses, onOpenSettings = { phone.openOwnAppInfo() }) { options ->
+        val names = options.mapNotNull { (PhoneRules.understand(it) as? Command.Call)?.who }.distinct()
+        // Anything that is not a command becomes a search, so saying an app's name finds it.
+        if (names.isEmpty()) query = options.first() else call(names)
     }
 
     LifecycleResumeEffect(phone) {
@@ -142,14 +154,27 @@ fun HomeScreen(phone: PhoneControl, homePresses: Int) {
                     textAlign = TextAlign.Center,
                 )
             }
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 80.dp),
-                modifier = Modifier.weight(1f),
-                state = grid,
-                contentPadding = PaddingValues(vertical = 12.dp),
-            ) {
-                items(shown.orEmpty(), key = { "${it.packageName}/${it.activityName}/${it.profile}" }) { app ->
-                    AppIcon(app, phone, onOpen = { open(app) })
+            Box(Modifier.weight(1f)) {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 80.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    state = grid,
+                    // The space at the bottom lets the last row scroll clear of the mic button.
+                    contentPadding = PaddingValues(top = 12.dp, bottom = 112.dp),
+                ) {
+                    items(shown.orEmpty(), key = { "${it.packageName}/${it.activityName}/${it.profile}" }) { app ->
+                        AppIcon(app, phone, onOpen = { open(app) })
+                    }
+                }
+                LargeFloatingActionButton(
+                    onClick = {
+                        clearSearch()
+                        listen()
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp).size(80.dp),
+                    shape = CircleShape,
+                ) {
+                    Icon(painterResource(R.drawable.ic_mic), stringResource(R.string.speak), Modifier.size(36.dp))
                 }
             }
         }

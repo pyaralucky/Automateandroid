@@ -22,4 +22,20 @@
     <string name="contacts_needed_detail">Jarvis needs it to find the number. Your contacts stay on this phone.</string>
     <string name="open_settings">Open settings</string>
     <string name="cannot_call">Could not start the call</string>
+    <string name="speak">Speak a command</string>
+    <string name="listening">Listening…</string>
+    <string name="listening_hint">Try “call Ravi”</string>
+    <string name="offline_voice_missing">Offline voice isn’t ready</string>
+    <string name="offline_voice_missing_detail">Online voice may send what you say to the company that makes this phone’s speech service. If you allow it, Jarvis will use it whenever offline voice isn’t ready.</string>
+    <string name="use_online_voice">Allow online voice</string>
+    <string name="download_offline_voice">Get offline voice</string>
+    <string name="voice_download_started">Offline voice requested</string>
+    <string name="voice_download_started_detail">The phone downloads it in the background. Try the mic again in a few minutes.</string>
+    <string name="nothing_heard">I didn’t catch that</string>
+    <string name="voice_needs_internet">Online voice needs the internet</string>
+    <string name="voice_unavailable">Voice isn’t working right now</string>
+    <string name="voice_problem_detail">You can also type the command.</string>
+    <string name="try_again">Try again</string>
+    <string name="microphone_needed">Microphone access is off</string>
+    <string name="microphone_needed_detail">Jarvis listens only after you tap the mic button.</string>
 </resources>

@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import com.automateandroid.phone.AndroidPhoneControl
+import com.automateandroid.phone.AndroidSpeechInput
 
 class HomeActivity : ComponentActivity() {
     /** Goes up each time the home button is pressed while this screen is already open. */
@@ -22,10 +23,11 @@ class HomeActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val phone = AndroidPhoneControl(this)
+        val speech = AndroidSpeechInput(this)
         setContent {
             val colors = if (isSystemInDarkTheme()) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)
             MaterialTheme(colorScheme = colors) {
-                HomeScreen(phone, homePresses)
+                HomeScreen(phone, speech, homePresses)
             }
         }
     }

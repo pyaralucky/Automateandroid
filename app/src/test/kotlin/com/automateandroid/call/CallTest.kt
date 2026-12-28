@@ -3,9 +3,6 @@ package com.automateandroid.call
 import android.Manifest
 import android.app.Application
 import androidx.activity.compose.LocalActivityResultRegistryOwner
-import androidx.activity.result.ActivityResultRegistry
-import androidx.activity.result.ActivityResultRegistryOwner
-import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
@@ -16,9 +13,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
-import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
+import com.automateandroid.FakePermissions
 import com.automateandroid.FakePhone
+import com.automateandroid.FakeSpeech
 import com.automateandroid.home.HomeScreen
 import com.automateandroid.phone.PhoneEntry
 import org.junit.Assert.assertEquals
@@ -44,23 +42,13 @@ class CallTest {
     )
     private val homePresses = mutableIntStateOf(0)
 
-    /** Answers permission requests in place of the user. */
-    private val answers = object : ActivityResultRegistryOwner {
-        val asked = mutableListOf<Any?>()
-        var allow = false
-        override val activityResultRegistry = object : ActivityResultRegistry() {
-            override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
-                asked += input
-                dispatchResult(requestCode, allow)
-            }
-        }
-    }
+    private val answers = FakePermissions()
 
     private fun type(command: String, vararg granted: String) {
         shadowOf(ApplicationProvider.getApplicationContext<Application>()).grantPermissions(*granted)
         compose.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides answers) {
-                MaterialTheme { HomeScreen(phone, homePresses.intValue) }
+                MaterialTheme { HomeScreen(phone, FakeSpeech(), homePresses.intValue) }
             }
         }
         compose.onNode(hasSetTextAction()).performTextInput(command)

@@ -20,17 +20,30 @@ class CallFlow(private val phone: PhoneControl) {
     var card by mutableStateOf<CallCard?>(null)
         private set
 
-    /** True if [who] is a name, so the contacts permission is needed. */
-    fun needsContacts(who: String) = phoneNumberIn(who) == null
+    /** True if there is a name in [options], so the contacts permission is needed. */
+    fun needsContacts(options: List<String>) = options.any { phoneNumberIn(it) == null }
 
-    suspend fun start(who: String) {
-        val number = phoneNumberIn(who)
-        val entries = if (number != null) listOf(PhoneEntry("", number)) else phone.findContacts(who)
+    /** [options] are ways the name could have been heard, best first. The first that matches is used. */
+    suspend fun start(options: List<String>) {
+        var who = options.first()
+        var entries = emptyList<PhoneEntry>()
+        for (option in options) {
+            entries = find(option)
+            if (entries.isNotEmpty()) {
+                who = option
+                break
+            }
+        }
         card = when (entries.size) {
             0 -> CallCard.NobodyFound(who)
             1 -> CallCard.Confirm(entries.single())
             else -> CallCard.Choose(who, entries)
         }
+    }
+
+    private suspend fun find(who: String): List<PhoneEntry> {
+        val number = phoneNumberIn(who) ?: return phone.findContacts(who)
+        return listOf(PhoneEntry("", number))
     }
 
     fun choose(entry: PhoneEntry) {

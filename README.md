@@ -2,7 +2,7 @@
 
 A personal Android home screen (Android 12 and later) that will take typed and spoken commands, with Claude as the brain.
 
-Working now: home screen, app list, app search, and typed "call [name]", which works offline and always asks before calling. It asks for contacts and phone access the first time you use a call command.
+Working now: home screen, app list, app search, and "call [name]", typed or spoken, which works offline and always asks before calling. It uses the phone's offline speech service, and asks before using an online one. Contacts, phone and microphone access are asked for the first time each is needed.
 
 ## Parts
 
