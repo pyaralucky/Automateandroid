@@ -1,0 +1,180 @@
+package com.automateandroid.home
+
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.automateandroid.R
+import com.automateandroid.phone.InstalledApp
+import com.automateandroid.phone.PhoneControl
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private val IconSize = 52.dp
+
+@Composable
+fun HomeScreen(phone: PhoneControl, homePresses: Int) {
+    val context = LocalContext.current
+    val focus = LocalFocusManager.current
+    val grid = rememberLazyGridState()
+    // Null until the first list has loaded, so "no app matches" never flashes up.
+    val apps by remember(phone) { phone.installedApps() }.collectAsStateWithLifecycle(initialValue = null)
+    var query by rememberSaveable { mutableStateOf("") }
+    var isHome by remember { mutableStateOf(phone.isDefaultHome()) }
+    val shown = remember(apps, query) { apps?.let { searchApps(it, query) } }
+
+    fun clearSearch() {
+        query = ""
+        focus.clearFocus()
+    }
+
+    fun open(app: InstalledApp) {
+        if (phone.open(app)) {
+            clearSearch()
+        } else {
+            Toast.makeText(context, context.getString(R.string.cannot_open, app.label), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    LifecycleResumeEffect(phone) {
+        isHome = phone.isDefaultHome()
+        onPauseOrDispose {}
+    }
+    LaunchedEffect(homePresses) { if (homePresses > 0) clearSearch() }
+    // One effect for both: two scrolls waiting for the first layout crash the grid.
+    LaunchedEffect(homePresses, query) { grid.scrollToItem(0) }
+    // A home screen has nothing behind it, so back only clears the search.
+    BackHandler { clearSearch() }
+
+    Surface(Modifier.fillMaxSize()) {
+        Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
+            HomeAppButton(isHome) {
+                if (!phone.openHomeAppSettings()) {
+                    Toast.makeText(context, R.string.cannot_open_settings, Toast.LENGTH_SHORT).show()
+                }
+            }
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text(stringResource(R.string.search_apps)) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        TextButton(onClick = { query = "" }) { Text(stringResource(R.string.clear_search)) }
+                    }
+                },
+                singleLine = true,
+                shape = MaterialTheme.shapes.extraLarge,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = {
+                    if (query.isNotBlank()) shown?.firstOrNull()?.let(::open)
+                }),
+            )
+            if (shown != null && shown.isEmpty() && query.isNotBlank()) {
+                Text(
+                    stringResource(R.string.no_apps_found, query.trim()),
+                    Modifier.fillMaxWidth().padding(32.dp),
+                    textAlign = TextAlign.Center,
+                )
+            }
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 80.dp),
+                modifier = Modifier.weight(1f),
+                state = grid,
+                contentPadding = PaddingValues(vertical = 12.dp),
+            ) {
+                items(shown.orEmpty(), key = { "${it.packageName}/${it.activityName}/${it.profile}" }) { app ->
+                    AppIcon(app, phone, onOpen = { open(app) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeAppButton(isHome: Boolean, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+        if (isHome) {
+            TextButton(onClick) { Text(stringResource(R.string.change_home)) }
+        } else {
+            Button(onClick, Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_as_home)) }
+        }
+    }
+}
+
+@Composable
+private fun AppIcon(app: InstalledApp, phone: PhoneControl, onOpen: () -> Unit) {
+    val pixels = with(LocalDensity.current) { IconSize.roundToPx() }
+    val icon by produceState<ImageBitmap?>(null, app, pixels) {
+        value = withContext(Dispatchers.IO) { phone.icon(app)?.toBitmap(pixels, pixels)?.asImageBitmap() }
+    }
+    Column(
+        Modifier
+            .combinedClickable(
+                onLongClickLabel = stringResource(R.string.app_info, app.label),
+                onLongClick = { phone.openAppInfo(app) },
+                onClick = onOpen,
+            )
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(IconSize)) {
+            icon?.let { Image(it, contentDescription = null, Modifier.fillMaxSize()) }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            app.label,
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            minLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}

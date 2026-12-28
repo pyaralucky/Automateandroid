@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Automateandroid</string>
+    <string name="search_apps">Search apps</string>
+    <string name="clear_search">Clear</string>
+    <string name="no_apps_found">No app matches “%1$s”</string>
+    <string name="cannot_open">Could not open %1$s</string>
+    <string name="cannot_open_settings">Could not open settings</string>
+    <string name="set_as_home">Make this your home screen</string>
+    <string name="change_home">Change home app</string>
+    <string name="app_info">App info for %1$s</string>
+</resources>
