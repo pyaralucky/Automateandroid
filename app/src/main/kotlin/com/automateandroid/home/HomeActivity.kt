@@ -2,17 +2,16 @@ package com.automateandroid.home
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import com.automateandroid.look.JarvisTheme
 import com.automateandroid.claude.StoredClaudeSettings
 import com.automateandroid.phone.AndroidPhoneControl
 import com.automateandroid.phone.AndroidSpeechInput
@@ -28,16 +27,14 @@ class HomeActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // The look is always dark, so the clock and battery at the top are always light.
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         val speech = AndroidSpeechInput(this, phone::namesToExpect)
         val claude = StoredClaudeSettings(applicationContext)
         // Not again when the phone only rebuilds the screen, for example after turning it.
         if (savedInstanceState == null && intent.asksToListen()) listenRequests++
         setContent {
-            val colors = if (isSystemInDarkTheme()) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)
-            MaterialTheme(colorScheme = colors) {
-                HomeScreen(phone, speech, claude, homePresses, listenRequests)
-            }
+            JarvisTheme { HomeScreen(phone, speech, claude, homePresses, listenRequests) }
         }
     }
 

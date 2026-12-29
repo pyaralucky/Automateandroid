@@ -5,9 +5,13 @@ import android.app.Application
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -62,9 +66,10 @@ class PlanTest {
         type("remind me to check the oven in 20 minutes")
         assertEquals("check the oven", phone.reminders.single().text)
         assertTrue(minutesAway() in 19..20)
-        tap("Settings")
+        compose.onNodeWithContentDescription("Settings").performClick()
         tap("Reminders")
-        sees("check the oven")
+        // Also on the home screen behind the card.
+        compose.onAllNodesWithText("check the oven").assertCountEquals(2)
         tap("Delete")
         sees("No reminders.")
         assertTrue(phone.reminders.isEmpty())
@@ -72,11 +77,11 @@ class PlanTest {
 
     @Test fun `ringing can be switched off`() {
         type("remind me to call Ravi in an hour")
-        tap("Settings")
+        compose.onNodeWithContentDescription("Settings").performClick()
         tap("Reminders")
         tap("Ring like an alarm")
         assertEquals(false, phone.remindersRing)
-        sees("call Ravi")
+        compose.onAllNodesWithText("call Ravi").onLast().assertIsDisplayed()
     }
 
     @Test fun `without a time it asks`() {

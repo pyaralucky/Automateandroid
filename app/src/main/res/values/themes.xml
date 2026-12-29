@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Automateandroid" parent="@android:style/Theme.DeviceDefault.DayNight">
+    <color name="ink">#090F16</color>
+    <!-- Always dark, also while the app is still starting. -->
+    <style name="Theme.Automateandroid" parent="@android:style/Theme.DeviceDefault">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/ink</item>
+        <item name="android:windowSplashScreenBackground">@color/ink</item>
     </style>
 </resources>

@@ -9,7 +9,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -24,9 +25,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w400dp-h890dp")
 class CommandTest {
     @get:Rule val compose = createComposeRule()
 
@@ -74,13 +77,14 @@ class CommandTest {
         compose.onNodeWithText("HDFC Bank is on your blocked list").assertIsDisplayed()
         did()
         compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithContentDescription("All apps").performClick()
         compose.onNodeWithText("HDFC Bank").performClick()
         did("open HDFC Bank")
     }
 
     @Test fun `the blocked list can be changed and is remembered`() {
         show()
-        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText("Blocked apps").performClick()
         val bank = compose.onNode(isToggleable() and hasText("HDFC Bank"))
         val camera = compose.onNode(isToggleable() and hasText("Camera"))
@@ -113,7 +117,7 @@ class CommandTest {
         type("open kamera")
         did()
         compose.onNodeWithText("YouTube").assertDoesNotExist()
-        compose.onAllNodesWithText("Camera").onLast().performClick()
+        compose.onAllNodesWithText("Camera").onFirst().performClick()
         did("open Camera")
     }
 }

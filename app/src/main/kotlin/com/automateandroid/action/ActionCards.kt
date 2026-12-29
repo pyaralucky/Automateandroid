@@ -9,10 +9,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -26,10 +28,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.automateandroid.R
 import com.automateandroid.brain.PersonCommand
+import com.automateandroid.look.Go
+import com.automateandroid.look.OnGo
+import com.automateandroid.look.RingScreen
+import com.automateandroid.look.RingWords
+import com.automateandroid.look.StillRing
+import com.automateandroid.look.WideButton
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.PhoneEntry
 import com.automateandroid.phone.SmsResult
@@ -168,17 +178,36 @@ private fun ActionCards(
                 }
             }
         }
-        is ActionCard.ConfirmCall -> Card(
-            title = if (card.entry.name.isEmpty()) {
-                stringResource(R.string.confirm_call_number)
-            } else {
-                stringResource(R.string.confirm_call, card.entry.name)
-            },
+        is ActionCard.ConfirmCall -> RingScreen(
+            title = stringResource(R.string.ready_to_call),
+            titleColor = Go,
             onClose = onClose,
-            action = { Button({ onCall(card.entry) }) { Text(stringResource(R.string.call_now)) } },
-        ) {
-            Text(card.entry.numberAndLabel(), style = MaterialTheme.typography.titleMedium)
-        }
+            ring = { size ->
+                StillRing(size, Go) {
+                    RingWords(
+                        if (card.entry.name.isEmpty()) {
+                            stringResource(R.string.confirm_call_number)
+                        } else {
+                            stringResource(R.string.confirm_call, card.entry.name)
+                        },
+                        size,
+                    )
+                    Text(
+                        card.entry.numberAndLabel(),
+                        Modifier.padding(top = 8.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            },
+            details = {},
+            buttons = {
+                WideButton(stringResource(R.string.call_now), { onCall(card.entry) }, Go, OnGo) {
+                    Icon(painterResource(R.drawable.ic_call), contentDescription = null, Modifier.padding(end = 10.dp).size(22.dp))
+                }
+                WideButton(stringResource(R.string.cancel), onClose)
+            },
+        )
         is ActionCard.ConfirmSms -> ConfirmSms(card, onSendSms, onClose)
         is ActionCard.SmsNotAllowed -> Card(
             title = stringResource(R.string.sms_not_allowed),

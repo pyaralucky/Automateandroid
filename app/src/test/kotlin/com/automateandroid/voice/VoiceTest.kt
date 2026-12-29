@@ -233,7 +233,7 @@ class VoiceTest {
         val speech = FakeSpeech()
         tapMic(speech)
         tap("Cancel")
-        tap("Settings")
+        compose.onNodeWithContentDescription("Settings").performClick()
         tap("Voice")
         tap("American English")
         tap("Get offline voice")
@@ -257,7 +257,7 @@ class VoiceTest {
         speech.statuses["en-IN"] = OfflineStatus.Ready
         tapMic(speech)
         tap("Cancel")
-        tap("Settings")
+        compose.onNodeWithContentDescription("Settings").performClick()
         tap("Voice")
         sees("Offline voice: ready ✓")
         compose.onNodeWithText("Get offline voice").assertDoesNotExist()
@@ -273,7 +273,7 @@ class VoiceTest {
         tapMic(speech)
         speech.finish(Heard(listOf("call Rabi", "call Ravi")))
         tap("Cancel")
-        tap("Settings")
+        compose.onNodeWithContentDescription("Settings").performClick()
         tap("Recent commands")
         val entry = "Heard: call Rabi\nOr: call Ravi\nJarvis: Call Rabi"
         sees(entry)

@@ -106,7 +106,6 @@
     <string name="no_internet_listening_offline">No internet, so this is offline voice. Please say it again.</string>
     <string name="listening_in_phone_language">Your chosen language isn’t downloaded, so Jarvis is using the phone’s language.</string>
     <string name="listening">Listening…</string>
-    <string name="listening_hint">Try “call Ravi” or “alarm at 6:30”</string>
     <string name="offline_voice_missing">Offline voice isn’t ready</string>
     <string name="offline_voice_missing_detail">Online voice may send what you say to the company that makes this phone’s speech service. If you allow it, Jarvis will use it whenever offline voice isn’t ready.</string>
     <string name="use_online_voice">Allow online voice</string>
@@ -159,4 +158,15 @@
     <string name="claude_busy">Claude is busy. Try again in a minute.</string>
     <string name="claude_declined">Claude declined this command</string>
     <string name="claude_failed">Claude couldn’t answer</string>
+    <string name="tap_to_talk">Tap to talk</string>
+    <string name="say_a_command">Say a command</string>
+    <string name="you_can_say">You can say</string>
+    <string name="example_remind">Remind me to call Ravi at 5 pm</string>
+    <string name="example_text">Text Ravi I’m running late</string>
+    <string name="example_directions">Directions home</string>
+    <string name="ready_to_call">Ready to call</string>
+    <string name="all_apps">All apps</string>
+    <string name="back_to_home">Back to home</string>
+    <string name="nothing_more_today">Nothing more today</string>
+    <string name="show_today">Show today’s plans</string>
 </resources>

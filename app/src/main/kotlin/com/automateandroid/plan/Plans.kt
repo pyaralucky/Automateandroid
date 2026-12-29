@@ -47,7 +47,7 @@ class Plans(val remind: (Remind) -> Unit, val show: (Agenda) -> Unit, val showRe
 
 /** Shows the cards for reminders and the day's plans. [homePresses] going up closes any card. */
 @Composable
-fun rememberPlans(phone: PhoneControl, homePresses: Int, onAskClaude: (() -> Unit)?): Plans {
+fun rememberPlans(phone: PhoneControl, homePresses: Int, onAskClaude: (() -> Unit)?, onChanged: () -> Unit = {}): Plans {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var card by remember { mutableStateOf<PlanCard?>(null) }
@@ -59,6 +59,7 @@ fun rememberPlans(phone: PhoneControl, homePresses: Int, onAskClaude: (() -> Uni
 
     fun save(what: String, time: LocalDateTime) {
         phone.addReminder(what, time.millis())
+        onChanged()
         Toast.makeText(context, context.getString(R.string.reminder_set, context.dayAndTime(time), what), Toast.LENGTH_LONG).show()
         when {
             phone.canShowReminders() -> Unit
@@ -93,6 +94,7 @@ fun rememberPlans(phone: PhoneControl, homePresses: Int, onAskClaude: (() -> Uni
 
     val askCalendar = rememberLauncherForActivityResult(RequestPermission()) { granted ->
         waitingAgenda?.let { showDay(it, granted) }
+        onChanged()
         waitingAgenda = null
     }
 
@@ -125,6 +127,7 @@ fun rememberPlans(phone: PhoneControl, homePresses: Int, onAskClaude: (() -> Uni
         },
         onDelete = {
             phone.deleteReminder(it.id)
+            onChanged()
             showReminders()
         },
         onRing = {

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -147,7 +148,7 @@ class ClaudeTest {
         claude.key = null
         claude.keyProblem = BrainProblem.KeyRefused
         show()
-        tap("Settings")
+        compose.onNodeWithContentDescription("Settings").performClick()
         tap("Claude")
         compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput(" sk-ant-new ")
         tap("Save key")
@@ -163,7 +164,7 @@ class ClaudeTest {
 
     @Test fun `the model can be changed and the key removed`() {
         show()
-        tap("Settings")
+        compose.onNodeWithContentDescription("Settings").performClick()
         tap("Claude")
         compose.onNodeWithText("Claude Opus 5.6").assertIsSelected()
         compose.onNodeWithText("Claude Haiku 5.5").performScrollTo()

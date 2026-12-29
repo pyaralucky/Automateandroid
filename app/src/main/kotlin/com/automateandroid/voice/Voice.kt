@@ -5,12 +5,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,15 +16,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.automateandroid.R
+import com.automateandroid.look.RingScreen
+import com.automateandroid.look.RingWords
+import com.automateandroid.look.VoiceRing
+import com.automateandroid.look.WideButton
 import com.automateandroid.phone.SpeechInput
 import com.automateandroid.phone.SpeechProblem
 
@@ -112,11 +110,7 @@ private fun VoiceCards(
 ) {
     when (card) {
         null -> Unit
-        is VoiceCard.Listening -> Card(
-            title = if (card.ready) R.string.listening else R.string.getting_ready,
-            onClose = onClose,
-            text = { Listening(card, loudness) },
-        )
+        is VoiceCard.Listening -> Listening(card, loudness, onClose)
         is VoiceCard.AskOnline -> Card(
             title = R.string.offline_voice_missing,
             onClose = onClose,
@@ -157,28 +151,42 @@ private fun VoiceCards(
 }
 
 @Composable
-private fun Listening(card: VoiceCard.Listening, loudness: () -> Float) {
+private fun Listening(card: VoiceCard.Listening, loudness: () -> Float, onClose: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     // A short buzz says "speak now" without having to look.
     LaunchedEffect(card.ready) { if (card.ready) haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        card.notice?.let {
-            Text(
-                stringResource(
-                    when (it) {
-                        Notice.SayAgain -> R.string.say_again
-                        Notice.NoInternet -> R.string.no_internet_listening_offline
-                        Notice.OtherLanguage -> R.string.listening_in_phone_language
-                    },
-                ),
-            )
-        }
-        Text(
-            card.heard.ifEmpty { stringResource(R.string.listening_hint) },
-            style = MaterialTheme.typography.titleMedium,
-        )
-        if (card.ready) LinearProgressIndicator(progress = loudness, Modifier.fillMaxWidth())
-    }
+    RingScreen(
+        title = stringResource(if (card.ready) R.string.listening else R.string.getting_ready),
+        titleColor = MaterialTheme.colorScheme.primary,
+        onClose = onClose,
+        ring = { size ->
+            VoiceRing(size, { if (card.ready) loudness() else 0f }) {
+                if (card.heard.isEmpty()) {
+                    RingWords(stringResource(R.string.say_a_command), size, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    RingWords(card.heard, size)
+                }
+            }
+        },
+        details = {
+            card.notice?.let {
+                Text(
+                    stringResource(
+                        when (it) {
+                            Notice.SayAgain -> R.string.say_again
+                            Notice.NoInternet -> R.string.no_internet_listening_offline
+                            Notice.OtherLanguage -> R.string.listening_in_phone_language
+                        },
+                    ),
+                )
+            }
+            Text(stringResource(R.string.you_can_say), style = MaterialTheme.typography.titleSmall)
+            listOf(R.string.example_remind, R.string.example_text, R.string.example_directions).forEach {
+                Text(stringResource(it), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        buttons = { WideButton(stringResource(R.string.cancel), onClose) },
+    )
 }
 
 @Composable
