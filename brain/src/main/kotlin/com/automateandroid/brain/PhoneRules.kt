@@ -10,7 +10,7 @@ object PhoneRules {
 
     private const val WHATSAPP = """what['’]?s\s?app"""
     private const val SMS = """(?:text|sms|message)"""
-    private val call = rule("""(?:call|phone|ring|dial)\s+(.+)""")
+    private val call = rule("""(?:call|phone|ring|dial)\s+(?:up\s+)?(.+)""")
 
     // Tried in order, so that "message Ravi on WhatsApp" is not taken for an SMS.
     private val whatsApp = listOf(

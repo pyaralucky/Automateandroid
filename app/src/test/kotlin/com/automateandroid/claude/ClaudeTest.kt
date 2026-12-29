@@ -153,7 +153,9 @@ class ClaudeTest {
         sees("Claude refused the API key")
         assertNull(claude.key)
         claude.keyProblem = null
-        tap("Save key")
+        // The keyboard's Done key saves as well.
+        compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performImeAction()
+        compose.waitForIdle()
         sees("The key works and is saved.")
         assertEquals("sk-ant-new", claude.key)
     }

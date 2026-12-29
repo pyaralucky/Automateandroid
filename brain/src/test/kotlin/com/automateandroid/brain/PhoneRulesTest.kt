@@ -75,4 +75,6 @@ class PhoneRulesTest {
             assertEquals(text, Navigate("MG Road, Pune"), PhoneRules.understand(text))
         }
     }
+
+    @Test fun `ring up`() = assertEquals(Call("Ravi"), PhoneRules.understand("please ring up Ravi"))
 }
