@@ -11,6 +11,11 @@ data class InstalledApp(
     val profile: Long,
 )
 
+/** [Unknown] means the network has not answered, so the message may or may not have been sent. */
+enum class SmsResult { Sent, Failed, Unknown }
+
+enum class WhatsAppResult { Opened, NotInstalled, NumberNotComplete }
+
 /**
  * Everything the assistant can do to the phone. The interface and the brain only use this type,
  * so another version, such as one for LineageOS, can replace [AndroidPhoneControl].
@@ -39,6 +44,18 @@ interface PhoneControl {
      * the phone app with the number filled in instead.
      */
     fun call(number: String): Boolean
+
+    /**
+     * Sends an SMS at once, so confirm with the user first. Needs the SMS permission. Returns when
+     * the phone network has accepted or refused it. It never tries again by itself.
+     */
+    suspend fun sendSms(number: String, text: String): SmsResult
+
+    /** Opens the phone's messages app with the SMS filled in, for the user to send. */
+    fun openSms(number: String, text: String): Boolean
+
+    /** Opens the WhatsApp chat with [text] filled in, for the user to send. */
+    fun openWhatsApp(number: String, text: String): WhatsAppResult
 
     fun isDefaultHome(): Boolean
 

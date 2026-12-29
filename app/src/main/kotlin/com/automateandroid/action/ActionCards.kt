@@ -1,0 +1,248 @@
+package com.automateandroid.action
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.automateandroid.R
+import com.automateandroid.brain.PersonCommand
+import com.automateandroid.phone.PhoneControl
+import com.automateandroid.phone.PhoneEntry
+import com.automateandroid.phone.SmsResult
+import com.automateandroid.phone.WhatsAppResult
+import kotlinx.coroutines.launch
+
+private data class AgreedSms(val entry: PhoneEntry, val text: String)
+
+/**
+ * Shows the cards for commands about a person and returns the function that starts one, given the
+ * ways it could have been heard. Permissions are asked for here, the first time each is needed.
+ * [homePresses] going up closes any open card.
+ */
+@Composable
+fun rememberPersonActions(phone: PhoneControl, homePresses: Int): (options: List<PersonCommand>) -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val flow = remember(phone) { ActionFlow(phone) }
+    var waitingOptions by remember { mutableStateOf<List<PersonCommand>?>(null) }
+    var agreedNumber by remember { mutableStateOf<String?>(null) }
+    var agreedSms by remember { mutableStateOf<AgreedSms?>(null) }
+
+    fun allowed(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+
+    fun call(number: String) {
+        if (!phone.call(number)) toast(context.getString(R.string.cannot_call))
+    }
+
+    fun send(sms: AgreedSms) {
+        scope.launch {
+            when (flow.sendSms(sms.entry, sms.text)) {
+                SmsResult.Sent -> toast(context.getString(R.string.sms_sent, sms.entry.nameOrNumber()))
+                SmsResult.Unknown -> toast(context.getString(R.string.sms_unknown))
+                SmsResult.Failed -> Unit // The flow shows a card.
+            }
+        }
+    }
+
+    val askContacts = rememberLauncherForActivityResult(RequestPermission()) { granted ->
+        val options = waitingOptions
+        waitingOptions = null
+        if (!granted) flow.contactsRefused() else if (options != null) scope.launch { flow.start(options) }
+    }
+    val askPhone = rememberLauncherForActivityResult(RequestPermission()) {
+        // Also when refused: the phone app then opens with the number filled in.
+        agreedNumber?.let(::call)
+        agreedNumber = null
+    }
+    val askSms = rememberLauncherForActivityResult(RequestPermission()) { granted ->
+        val sms = agreedSms
+        agreedSms = null
+        if (sms != null) if (granted) send(sms) else flow.smsRefused(sms.entry, sms.text)
+    }
+
+    LaunchedEffect(homePresses) { flow.close() }
+
+    ActionCards(
+        card = flow.card,
+        onChoose = flow::choose,
+        onCall = { entry ->
+            flow.close()
+            if (allowed(Manifest.permission.CALL_PHONE)) {
+                call(entry.number)
+            } else {
+                agreedNumber = entry.number
+                askPhone.launch(Manifest.permission.CALL_PHONE)
+            }
+        },
+        onSendSms = { entry, text ->
+            flow.close()
+            if (allowed(Manifest.permission.SEND_SMS)) {
+                send(AgreedSms(entry, text))
+            } else {
+                agreedSms = AgreedSms(entry, text)
+                askSms.launch(Manifest.permission.SEND_SMS)
+            }
+        },
+        onUseMessagesApp = { entry, text ->
+            flow.close()
+            if (!phone.openSms(entry.number, text)) toast(context.getString(R.string.cannot_open_messages))
+        },
+        onOpenSettings = {
+            flow.close()
+            phone.openOwnAppInfo()
+        },
+        onClose = flow::close,
+    )
+
+    return { options ->
+        if (!flow.needsContacts(options) || allowed(Manifest.permission.READ_CONTACTS)) {
+            scope.launch { flow.start(options) }
+        } else {
+            waitingOptions = options
+            askContacts.launch(Manifest.permission.READ_CONTACTS)
+        }
+    }
+}
+
+@Composable
+private fun ActionCards(
+    card: ActionCard?,
+    onChoose: (PersonCommand, PhoneEntry) -> Unit,
+    onCall: (PhoneEntry) -> Unit,
+    onSendSms: (PhoneEntry, String) -> Unit,
+    onUseMessagesApp: (PhoneEntry, String) -> Unit,
+    onOpenSettings: () -> Unit,
+    onClose: () -> Unit,
+) {
+    when (card) {
+        null -> Unit
+        is ActionCard.Choose -> Card(stringResource(R.string.which_one, card.command.who), onClose) {
+            LazyColumn {
+                items(card.entries) { entry ->
+                    Column(
+                        Modifier.fillMaxWidth().clickable { onChoose(card.command, entry) }.padding(vertical = 12.dp),
+                    ) {
+                        Text(entry.name, style = MaterialTheme.typography.titleMedium)
+                        Text(entry.numberAndLabel())
+                    }
+                }
+            }
+        }
+        is ActionCard.ConfirmCall -> Card(
+            title = if (card.entry.name.isEmpty()) {
+                stringResource(R.string.confirm_call_number)
+            } else {
+                stringResource(R.string.confirm_call, card.entry.name)
+            },
+            onClose = onClose,
+            action = { Button({ onCall(card.entry) }) { Text(stringResource(R.string.call_now)) } },
+        ) {
+            Text(card.entry.numberAndLabel(), style = MaterialTheme.typography.titleMedium)
+        }
+        is ActionCard.ConfirmSms -> ConfirmSms(card, onSendSms, onClose)
+        is ActionCard.SmsNotAllowed -> Card(
+            title = stringResource(R.string.sms_not_allowed),
+            onClose = onClose,
+            action = { Button(onOpenSettings) { Text(stringResource(R.string.open_settings)) } },
+            otherAction = { MessagesAppButton { onUseMessagesApp(card.entry, card.text) } },
+        ) { Text(stringResource(R.string.sms_not_allowed_detail)) }
+        is ActionCard.SmsFailed -> Card(
+            title = stringResource(R.string.sms_failed),
+            onClose = onClose,
+            action = { MessagesAppButton { onUseMessagesApp(card.entry, card.text) } },
+        ) { Text(stringResource(R.string.sms_failed_detail)) }
+        is ActionCard.WhatsAppProblem -> if (card.problem == WhatsAppResult.NumberNotComplete) {
+            Card(stringResource(R.string.number_not_complete), onClose) {
+                Text(stringResource(R.string.number_not_complete_detail, card.entry.number))
+            }
+        } else {
+            Card(stringResource(R.string.whatsapp_missing), onClose) {}
+        }
+        is ActionCard.NobodyFound -> Card(stringResource(R.string.nobody_found, card.who), onClose) {
+            Text(stringResource(R.string.nobody_found_detail))
+        }
+        ActionCard.ContactsNeeded -> Card(
+            title = stringResource(R.string.contacts_needed),
+            onClose = onClose,
+            action = { Button(onOpenSettings) { Text(stringResource(R.string.open_settings)) } },
+        ) { Text(stringResource(R.string.contacts_needed_detail)) }
+    }
+}
+
+/** The message can be corrected or written here, so its words never have to be part of the command. */
+@Composable
+private fun ConfirmSms(card: ActionCard.ConfirmSms, onSend: (PhoneEntry, String) -> Unit, onClose: () -> Unit) {
+    var text by remember(card) { mutableStateOf(card.text) }
+    Card(
+        title = stringResource(R.string.confirm_sms, card.entry.nameOrNumber()),
+        onClose = onClose,
+        action = {
+            Button({ onSend(card.entry, text.trim()) }, enabled = text.isNotBlank()) {
+                Text(stringResource(R.string.send))
+            }
+        },
+    ) {
+        Column {
+            Text(card.entry.numberAndLabel())
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                label = { Text(stringResource(R.string.message)) },
+                maxLines = 8,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MessagesAppButton(onClick: () -> Unit) =
+    TextButton(onClick) { Text(stringResource(R.string.use_messages_app)) }
+
+@Composable
+private fun Card(
+    title: String,
+    onClose: () -> Unit,
+    action: @Composable () -> Unit = {},
+    otherAction: @Composable () -> Unit = {},
+    content: @Composable () -> Unit,
+) = AlertDialog(
+    onDismissRequest = onClose,
+    title = { Text(title) },
+    text = content,
+    confirmButton = action,
+    dismissButton = {
+        otherAction()
+        TextButton(onClose) { Text(stringResource(R.string.cancel)) }
+    },
+)
+
+private fun PhoneEntry.nameOrNumber() = name.ifEmpty { number }
+
+private fun PhoneEntry.numberAndLabel() = if (label.isEmpty()) number else "$number · $label"

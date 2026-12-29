@@ -10,6 +10,8 @@
     <string name="change_home">Change home app</string>
     <string name="app_info">App info for %1$s</string>
     <string name="suggest_call">Call %1$s</string>
+    <string name="suggest_sms">Text %1$s</string>
+    <string name="suggest_whatsapp">WhatsApp %1$s</string>
     <string name="confirm_call">Call %1$s?</string>
     <string name="confirm_call_number">Call this number?</string>
     <string name="call_now">Call</string>
@@ -17,7 +19,7 @@
     <string name="close">Close</string>
     <string name="which_one">Which “%1$s”?</string>
     <string name="nobody_found">No contact matches “%1$s”</string>
-    <string name="nobody_found_detail">Only contacts with a phone number can be called.</string>
+    <string name="nobody_found_detail">Only contacts with a phone number are searched. For a message, say it like “text Ravi saying I’m late”.</string>
     <string name="contacts_needed">Contacts access is off</string>
     <string name="contacts_needed_detail">Jarvis needs it to find the number. Your contacts stay on this phone.</string>
     <string name="open_settings">Open settings</string>
@@ -38,4 +40,18 @@
     <string name="try_again">Try again</string>
     <string name="microphone_needed">Microphone access is off</string>
     <string name="microphone_needed_detail">Jarvis listens only after you tap the mic button.</string>
+    <string name="confirm_sms">Send SMS to %1$s?</string>
+    <string name="message">Message</string>
+    <string name="send">Send</string>
+    <string name="sms_sent">SMS sent to %1$s</string>
+    <string name="sms_unknown">No answer from the network. Check your messages app before sending again.</string>
+    <string name="sms_failed">The SMS was not sent</string>
+    <string name="sms_failed_detail">Check your signal and balance. You can also send it from your messages app.</string>
+    <string name="sms_not_allowed">Jarvis isn’t allowed to send SMS</string>
+    <string name="sms_not_allowed_detail">In App info, tap ⋮ at the top and choose “Allow restricted settings”. Then open Permissions and allow SMS.\n\nOr send this one from your messages app.</string>
+    <string name="use_messages_app">Use messages app</string>
+    <string name="cannot_open_messages">Could not open a messages app</string>
+    <string name="whatsapp_missing">WhatsApp isn’t installed</string>
+    <string name="number_not_complete">WhatsApp can’t use this number</string>
+    <string name="number_not_complete_detail">%1$s doesn’t look like a full phone number. Try saving it with its country code.</string>
 </resources>

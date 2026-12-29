@@ -6,6 +6,8 @@ import com.automateandroid.home.app
 import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.PhoneEntry
+import com.automateandroid.phone.SmsResult
+import com.automateandroid.phone.WhatsAppResult
 import com.automateandroid.phone.matchContacts
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -22,6 +24,21 @@ class FakePhone(private val contacts: List<PhoneEntry> = emptyList()) : PhoneCon
     override fun openOwnAppInfo() = log.add("own info")
     override suspend fun findContacts(name: String) = matchContacts(contacts, name)
     override fun call(number: String) = log.add("call $number")
+    var smsResult = SmsResult.Sent
+    var whatsAppResult = WhatsAppResult.Opened
+
+    override suspend fun sendSms(number: String, text: String): SmsResult {
+        log.add("sms $number: $text")
+        return smsResult
+    }
+
+    override fun openSms(number: String, text: String) = log.add("messages app $number: $text")
+
+    override fun openWhatsApp(number: String, text: String): WhatsAppResult {
+        log.add("whatsapp $number: $text")
+        return whatsAppResult
+    }
+
     override fun isDefaultHome() = home
     override fun openHomeAppSettings() = log.add("home settings")
 }

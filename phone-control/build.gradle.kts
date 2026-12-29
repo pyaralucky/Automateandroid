@@ -19,6 +19,7 @@ kotlin {
 
 dependencies {
     api(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.core)
 
     testImplementation(libs.junit)
     testImplementation(libs.androidx.test.core)

@@ -55,9 +55,13 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.automateandroid.R
+import com.automateandroid.action.rememberPersonActions
+import com.automateandroid.brain.Call
 import com.automateandroid.brain.Command
+import com.automateandroid.brain.PersonCommand
 import com.automateandroid.brain.PhoneRules
-import com.automateandroid.call.rememberCaller
+import com.automateandroid.brain.Sms
+import com.automateandroid.brain.WhatsApp
 import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.SpeechInput
@@ -77,7 +81,7 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, homePresses: Int) {
     var query by rememberSaveable { mutableStateOf("") }
     var isHome by remember { mutableStateOf(phone.isDefaultHome()) }
     val command = remember(query) { PhoneRules.understand(query) }
-    val call = rememberCaller(phone, homePresses)
+    val act = rememberPersonActions(phone, homePresses)
     val shown = remember(apps, query) { apps?.let { searchApps(it, query) } }
 
     fun clearSearch() {
@@ -96,14 +100,14 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, homePresses: Int) {
     fun run(command: Command) {
         clearSearch()
         when (command) {
-            is Command.Call -> call(listOf(command.who))
+            is PersonCommand -> act(listOf(command))
         }
     }
 
     val listen = rememberListener(speech, homePresses, onOpenSettings = { phone.openOwnAppInfo() }) { options ->
-        val names = options.mapNotNull { (PhoneRules.understand(it) as? Command.Call)?.who }.distinct()
+        val commands = options.mapNotNull { PhoneRules.understand(it) as? PersonCommand }
         // Anything that is not a command becomes a search, so saying an app's name finds it.
-        if (names.isEmpty()) query = options.first() else call(names)
+        if (commands.isEmpty()) query = options.first() else act(commands)
     }
 
     LifecycleResumeEffect(phone) {
@@ -137,15 +141,14 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, homePresses: Int) {
                 shape = MaterialTheme.shapes.extraLarge,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = {
-                    when {
-                        command != null -> run(command)
-                        query.isNotBlank() -> shown?.firstOrNull()?.let(::open)
-                    }
+                    // An app comes first, so "WhatsApp Business" opens the app of that name.
+                    val app = if (query.isBlank()) null else shown?.firstOrNull()
+                    if (app != null) open(app) else command?.let(::run)
                 }),
             )
-            if (command is Command.Call) {
+            if (command != null) {
                 Button({ run(command) }, Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                    Text(stringResource(R.string.suggest_call, command.who), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(command.suggestion(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             } else if (shown != null && shown.isEmpty() && query.isNotBlank()) {
                 Text(
@@ -179,6 +182,13 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, homePresses: Int) {
             }
         }
     }
+}
+
+@Composable
+private fun Command.suggestion() = when (this) {
+    is Call -> stringResource(R.string.suggest_call, who)
+    is Sms -> stringResource(R.string.suggest_sms, who)
+    is WhatsApp -> stringResource(R.string.suggest_whatsapp, who)
 }
 
 @Composable

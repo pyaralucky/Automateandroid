@@ -1,4 +1,4 @@
-package com.automateandroid.call
+package com.automateandroid.action
 
 import android.Manifest
 import android.app.Application

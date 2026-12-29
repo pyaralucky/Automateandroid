@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PhoneRulesTest {
-    private fun who(text: String) = (PhoneRules.understand(text) as Command.Call?)?.who
+    private fun who(text: String) = (PhoneRules.understand(text) as Call?)?.who
 
     @Test fun `call and a name`() = assertEquals("Ravi Kumar", who("call Ravi Kumar"))
 
@@ -25,8 +25,40 @@ class PhoneRulesTest {
     @Test fun `a phone number`() = assertEquals("+91 98765 43210", who("dial +91 98765 43210"))
 
     @Test fun `text that is not a call`() {
-        for (text in listOf("", "call", "call ", "please", "calculator", "caller id", "phone", "recall Ravi")) {
+        for (text in listOf("", "call", "call ", "please", "calculator", "caller id", "phone", "recall Ravi", "text", "WhatsApp", "messages", "send", "context")) {
             assertNull(text, PhoneRules.understand(text))
         }
+    }
+
+    @Test fun `text messages`() {
+        val wanted = Sms("Ravi Kumar", "I'm late")
+        for (text in listOf(
+            "text Ravi Kumar saying I'm late",
+            "SMS Ravi Kumar: I'm late",
+            "message Ravi Kumar that I'm late",
+            "send a text to Ravi Kumar saying I'm late",
+            "Hey Jarvis, please send message to Ravi Kumar saying, I'm late",
+        )) assertEquals(text, wanted, PhoneRules.understand(text))
+    }
+
+    @Test fun `WhatsApp messages`() {
+        val wanted = WhatsApp("Ravi", "I'm late")
+        for (text in listOf(
+            "WhatsApp Ravi saying I'm late",
+            "what's app Ravi: I'm late",
+            "send a WhatsApp message to Ravi saying I'm late",
+            "message Ravi on WhatsApp saying I'm late",
+            "send a message to Ravi on whatsapp that I'm late",
+        )) assertEquals(text, wanted, PhoneRules.understand(text))
+    }
+
+    @Test fun `the message is kept exactly as written`() {
+        assertEquals(Sms("Ravi", "Call me at 6:30, please?"), PhoneRules.understand("text Ravi saying Call me at 6:30, please?"))
+        assertEquals(Sms("Ravi", "she is saying that it's on WhatsApp!"), PhoneRules.understand("text Ravi: she is saying that it's on WhatsApp!"))
+    }
+
+    @Test fun `the message can be left out`() {
+        assertEquals(Sms("Ravi", ""), PhoneRules.understand("text Ravi, please"))
+        assertEquals(WhatsApp("Ravi", ""), PhoneRules.understand("whatsapp Ravi"))
     }
 }

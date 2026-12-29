@@ -2,13 +2,40 @@ package com.automateandroid.brain
 
 /** Understands simple commands on the phone itself, with no internet. */
 object PhoneRules {
-    private val politeStart = Regex("""^(?:(?:hey\s+)?jarvis\b[\s,]*)?(?:please\s+)?""", RegexOption.IGNORE_CASE)
-    private val politeEnd = Regex("""(?:[\s,]+please)?[\s.!?]*$""", RegexOption.IGNORE_CASE)
-    private val call = Regex("""(?:call|phone|ring|dial)\s+(.+)""", RegexOption.IGNORE_CASE)
+    private val politeStart = rule("""^(?:(?:hey\s+)?jarvis\b[\s,]*)?(?:please\s+)?""")
+    private val politeEnd = rule("""(?:[\s,]+please)?[\s.!?]*$""")
+
+    // The message starts after the first of these, and is kept exactly as written.
+    private val messageStart = rule("""\s*:\s*|\s+(?:saying|that)\b[\s,:]*""")
+
+    private const val WHATSAPP = """what['’]?s\s?app"""
+    private const val SMS = """(?:text|sms|message)"""
+    private val call = rule("""(?:call|phone|ring|dial)\s+(.+)""")
+
+    // Tried in order, so that "message Ravi on WhatsApp" is not taken for an SMS.
+    private val whatsApp = listOf(
+        rule("""$WHATSAPP(?:\s+message)?\s+(?:to\s+)?(.+)"""),
+        rule("""send\s+(?:an?\s+)?$WHATSAPP(?:\s+message)?\s+to\s+(.+)"""),
+        rule("""(?:send\s+(?:an?\s+)?)?$SMS\s+(?:to\s+)?(.+?)\s+(?:on|in|by|via)\s+$WHATSAPP"""),
+    )
+    private val sms = listOf(
+        rule("""$SMS\s+(?:to\s+)?(.+)"""),
+        rule("""send\s+(?:an?\s+)?$SMS\s+to\s+(.+)"""),
+    )
 
     /** Null when the text is not a command these rules know. */
     fun understand(text: String): Command? {
-        val words = text.trim().replace(politeStart, "").replace(politeEnd, "")
-        return call.matchEntire(words)?.let { Command.Call(it.groupValues[1].trim()) }
+        val words = text.trim().replace(politeStart, "")
+        val start = messageStart.find(words)
+        val order = (if (start == null) words else words.substring(0, start.range.first)).replace(politeEnd, "")
+        val message = if (start == null) "" else words.substring(start.range.last + 1).trim()
+
+        whatsApp.who(order)?.let { return WhatsApp(it, message) }
+        sms.who(order)?.let { return Sms(it, message) }
+        return if (start == null) call.matchEntire(order)?.let { Call(it.groupValues[1].trim()) } else null
     }
+
+    private fun List<Regex>.who(order: String) = firstNotNullOfOrNull { it.matchEntire(order) }?.groupValues?.get(1)?.trim()
+
+    private fun rule(pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE)
 }

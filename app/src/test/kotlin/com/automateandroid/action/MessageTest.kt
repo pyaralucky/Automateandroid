@@ -1,0 +1,158 @@
+package com.automateandroid.action
+
+import android.Manifest.permission.READ_CONTACTS
+import android.Manifest.permission.SEND_SMS
+import android.app.Application
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ApplicationProvider
+import com.automateandroid.FakePermissions
+import com.automateandroid.FakePhone
+import com.automateandroid.FakeSpeech
+import com.automateandroid.home.HomeScreen
+import com.automateandroid.home.app
+import com.automateandroid.phone.PhoneEntry
+import com.automateandroid.phone.SmsResult
+import com.automateandroid.phone.WhatsAppResult
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+
+/** Drives the whole home screen, from the typed words to the message. */
+@RunWith(RobolectricTestRunner::class)
+class MessageTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val phone = FakePhone(
+        listOf(PhoneEntry("Priya", "111"), PhoneEntry("Ravi Kumar", "222"), PhoneEntry("Ravi Shah", "333")),
+    )
+    private val permissions = FakePermissions()
+
+    private fun type(command: String, smsAllowed: Boolean = true) {
+        val app = shadowOf(ApplicationProvider.getApplicationContext<Application>())
+        app.grantPermissions(READ_CONTACTS)
+        if (smsAllowed) app.grantPermissions(SEND_SMS)
+        compose.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides permissions) {
+                MaterialTheme { HomeScreen(phone, FakeSpeech(), 0) }
+            }
+        }
+        compose.onNode(hasSetTextAction()).performTextInput(command)
+        compose.onNode(hasSetTextAction()).performImeAction()
+        compose.waitForIdle()
+    }
+
+    private val messageBox get() = compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()))
+
+    private fun tap(text: String) {
+        compose.onNodeWithText(text).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun sees(text: String) = compose.onNodeWithText(text).assertIsDisplayed()
+
+    private fun did(vararg actions: String) = assertEquals(actions.toList(), phone.log)
+
+    @Test fun `an SMS is shown in full and sent only after Send`() {
+        type("text priya saying Running late, sorry!")
+        sees("Send SMS to Priya?")
+        sees("Running late, sorry!")
+        did()
+        tap("Send")
+        did("sms 111: Running late, sorry!")
+    }
+
+    @Test fun `cancel sends nothing`() {
+        type("text priya saying hi")
+        tap("Cancel")
+        did()
+    }
+
+    @Test fun `the message can be corrected first`() {
+        type("text priya saying hu")
+        messageBox.performTextReplacement("hi")
+        tap("Send")
+        did("sms 111: hi")
+    }
+
+    @Test fun `with no message, Send waits until one is written`() {
+        type("text priya")
+        compose.onNodeWithText("Send").assertIsNotEnabled()
+        messageBox.performTextInput("hi")
+        tap("Send")
+        did("sms 111: hi")
+    }
+
+    @Test fun `two matches are offered and the message is kept`() {
+        type("text ravi saying hi")
+        tap("Ravi Shah")
+        sees("Send SMS to Ravi Shah?")
+        did()
+        tap("Send")
+        did("sms 333: hi")
+    }
+
+    @Test fun `without SMS access nothing is sent, and the messages app is offered`() {
+        type("text priya saying hi", smsAllowed = false)
+        tap("Send")
+        assertEquals(listOf<Any?>(SEND_SMS), permissions.asked)
+        sees("Jarvis isn’t allowed to send SMS")
+        did()
+        tap("Use messages app")
+        did("messages app 111: hi")
+    }
+
+    @Test fun `allowing SMS sends the agreed message once`() {
+        permissions.allow = true
+        type("text priya saying hi", smsAllowed = false)
+        tap("Send")
+        did("sms 111: hi")
+    }
+
+    @Test fun `a refused SMS says so and is not sent again`() {
+        phone.smsResult = SmsResult.Failed
+        type("text priya saying hi")
+        tap("Send")
+        sees("The SMS was not sent")
+        did("sms 111: hi")
+    }
+
+    @Test fun `WhatsApp opens with the message`() {
+        type("whatsapp priya saying hi")
+        did("whatsapp 111: hi")
+    }
+
+    @Test fun `WhatsApp asks which contact first`() {
+        type("whatsapp ravi saying hi")
+        did()
+        tap("Ravi Kumar")
+        did("whatsapp 222: hi")
+    }
+
+    @Test fun `WhatsApp problems are explained`() {
+        phone.whatsAppResult = WhatsAppResult.NumberNotComplete
+        type("whatsapp priya saying hi")
+        sees("WhatsApp can’t use this number")
+    }
+
+    @Test fun `an app whose name looks like a command still opens`() {
+        phone.apps.value += app("WhatsApp Business")
+        type("whatsapp bus")
+        did("open WhatsApp Business")
+    }
+}

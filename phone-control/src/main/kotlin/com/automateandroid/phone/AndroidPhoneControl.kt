@@ -17,7 +17,10 @@ import android.os.UserHandle
 import android.os.UserManager
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.Settings
+import android.telephony.PhoneNumberUtils
+import android.telephony.TelephonyManager
 import java.text.Collator
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +29,8 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+
+private val whatsAppPackages = listOf("com.whatsapp", "com.whatsapp.w4b")
 
 class AndroidPhoneControl(context: Context) : PhoneControl {
     private val context = context.applicationContext
@@ -71,6 +76,27 @@ class AndroidPhoneControl(context: Context) : PhoneControl {
         val allowed = context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
         val action = if (allowed) Intent.ACTION_CALL else Intent.ACTION_DIAL
         return start(Intent(action, Uri.fromParts("tel", number, null)))
+    }
+
+    override suspend fun sendSms(number: String, text: String): SmsResult = SmsSender(context).send(number, text)
+
+    override fun openSms(number: String, text: String): Boolean =
+        start(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)).putExtra("sms_body", text))
+
+    override fun openWhatsApp(number: String, text: String): WhatsAppResult {
+        val international = internationalNumber(number) ?: return WhatsAppResult.NumberNotComplete
+        val link = Uri.Builder().scheme("https").authority("wa.me").path(international.removePrefix("+"))
+        if (text.isNotEmpty()) link.appendQueryParameter("text", text)
+        val opened = whatsAppPackages.any { start(Intent(Intent.ACTION_VIEW, link.build()).setPackage(it)) }
+        return if (opened) WhatsAppResult.Opened else WhatsAppResult.NotInstalled
+    }
+
+    /** [number] with its country code. One saved without a code is taken to be in the SIM's country. */
+    private fun internationalNumber(number: String): String? {
+        val telephony = context.getSystemService(TelephonyManager::class.java)
+        val country = listOf(telephony.simCountryIso, telephony.networkCountryIso, Locale.getDefault().country)
+            .firstOrNull { !it.isNullOrEmpty() }
+        return PhoneNumberUtils.formatNumberToE164(number, country?.uppercase(Locale.ROOT))
     }
 
     override fun isDefaultHome(): Boolean =
