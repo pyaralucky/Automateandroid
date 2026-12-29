@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import com.automateandroid.FakePermissions
+import com.automateandroid.FakeClaude
 import com.automateandroid.FakePhone
 import com.automateandroid.FakeSpeech
 import com.automateandroid.home.HomeScreen
@@ -49,7 +50,7 @@ class MessageTest {
         if (smsAllowed) app.grantPermissions(SEND_SMS)
         compose.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides permissions) {
-                MaterialTheme { HomeScreen(phone, FakeSpeech(), 0) }
+                MaterialTheme { HomeScreen(phone, FakeSpeech(), FakeClaude(), 0) }
             }
         }
         compose.onNode(hasSetTextAction()).performTextInput(command)

@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.automateandroid.FakePermissions
+import com.automateandroid.FakeClaude
 import com.automateandroid.FakePhone
 import com.automateandroid.FakeSpeech
 import com.automateandroid.home.HomeScreen
@@ -48,7 +49,7 @@ class CallTest {
         shadowOf(ApplicationProvider.getApplicationContext<Application>()).grantPermissions(*granted)
         compose.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides answers) {
-                MaterialTheme { HomeScreen(phone, FakeSpeech(), homePresses.intValue) }
+                MaterialTheme { HomeScreen(phone, FakeSpeech(), FakeClaude(), homePresses.intValue) }
             }
         }
         compose.onNode(hasSetTextAction()).performTextInput(command)

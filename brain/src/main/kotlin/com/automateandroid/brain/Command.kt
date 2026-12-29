@@ -25,13 +25,15 @@ data class Navigate(val place: String) : Command
 /**
  * An alarm at [time]. When the user did not say morning or evening, [halfKnown] is false and [time]
  * is in the morning half. [tomorrow] is true only if the user said so.
+ * [tooFar] means the date is already known to be over a day away.
  */
-data class SetAlarm(val time: LocalTime, val halfKnown: Boolean, val tomorrow: Boolean = false) : Command {
+data class SetAlarm(val time: LocalTime, val halfKnown: Boolean, val tomorrow: Boolean = false, val tooFar: Boolean = false) : Command {
     /**
      * The time to give the clock app at [now]: the next one that fits. A clock app rings at the next
      * time its alarm comes round, so null means it cannot be set yet: tomorrow, but over a day away.
      */
     fun next(now: LocalTime): LocalTime? {
+        if (tooFar) return null
         val times = if (halfKnown) listOf(time) else listOf(time, time.plusHours(12))
         return times.filter { !tomorrow || it <= now }.minByOrNull { (it.toSecondOfDay() - now.toSecondOfDay() - 1).mod(24 * 60 * 60) }
     }

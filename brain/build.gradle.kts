@@ -12,5 +12,8 @@ kotlin {
 }
 
 dependencies {
+    implementation(libs.anthropic)
+    implementation(libs.kotlinx.coroutines.core)
+
     testImplementation(libs.junit)
 }

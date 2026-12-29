@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
+import com.automateandroid.FakeClaude
 import com.automateandroid.FakePhone
 import com.automateandroid.FakeSpeech
 import org.junit.Assert.assertEquals
@@ -31,7 +32,7 @@ class CommandTest {
         apps.value = listOf("Camera", "HDFC Bank", "Maps", "WhatsApp", "WhatsApp Business", "YouTube").map(::app)
     }
 
-    private fun show() = compose.setContent { MaterialTheme { HomeScreen(phone, FakeSpeech(), 0) } }
+    private fun show() = compose.setContent { MaterialTheme { HomeScreen(phone, FakeSpeech(), FakeClaude(), 0) } }
 
     private fun type(command: String) {
         compose.onNode(hasSetTextAction()).performTextInput(command)

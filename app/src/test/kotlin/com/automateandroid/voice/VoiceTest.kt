@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.automateandroid.FakePermissions
+import com.automateandroid.FakeClaude
 import com.automateandroid.FakePhone
 import com.automateandroid.FakeSpeech
 import com.automateandroid.home.HomeScreen
@@ -48,7 +49,7 @@ class VoiceTest {
         if (micAllowed) shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
         compose.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides permissions) {
-                MaterialTheme { HomeScreen(phone, speech, homePresses.intValue) }
+                MaterialTheme { HomeScreen(phone, speech, FakeClaude(), homePresses.intValue) }
             }
         }
         compose.onNodeWithContentDescription("Speak a command").performClick()

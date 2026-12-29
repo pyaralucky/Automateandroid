@@ -41,10 +41,14 @@ private data class AgreedSms(val entry: PhoneEntry, val text: String)
 /**
  * Shows the cards for commands about a person and returns the function that starts one, given the
  * ways it could have been heard. Permissions are asked for here, the first time each is needed.
- * [homePresses] going up closes any open card.
+ * [homePresses] going up closes any open card. [onAskClaude] is offered when no contact matches.
  */
 @Composable
-fun rememberPersonActions(phone: PhoneControl, homePresses: Int): (options: List<PersonCommand>) -> Unit {
+fun rememberPersonActions(
+    phone: PhoneControl,
+    homePresses: Int,
+    onAskClaude: (() -> Unit)?,
+): (options: List<PersonCommand>) -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val flow = remember(phone) { ActionFlow(phone) }
@@ -117,6 +121,12 @@ fun rememberPersonActions(phone: PhoneControl, homePresses: Int): (options: List
             flow.close()
             phone.openOwnAppInfo()
         },
+        onAskClaude = onAskClaude?.let { ask ->
+            {
+                flow.close()
+                ask()
+            }
+        },
         onClose = flow::close,
     )
 
@@ -138,6 +148,7 @@ private fun ActionCards(
     onSendSms: (PhoneEntry, String) -> Unit,
     onUseMessagesApp: (PhoneEntry, String) -> Unit,
     onOpenSettings: () -> Unit,
+    onAskClaude: (() -> Unit)?,
     onClose: () -> Unit,
 ) {
     when (card) {
@@ -184,7 +195,11 @@ private fun ActionCards(
         } else {
             Card(stringResource(R.string.whatsapp_missing), onClose) {}
         }
-        is ActionCard.NobodyFound -> Card(stringResource(R.string.nobody_found, card.who), onClose) {
+        is ActionCard.NobodyFound -> Card(
+            title = stringResource(R.string.nobody_found, card.who),
+            onClose = onClose,
+            action = { if (onAskClaude != null) Button(onAskClaude) { Text(stringResource(R.string.ask_claude)) } },
+        ) {
             Text(stringResource(R.string.nobody_found_detail))
         }
         ActionCard.NoMessagesApp -> Card(stringResource(R.string.cannot_open_messages), onClose) {}

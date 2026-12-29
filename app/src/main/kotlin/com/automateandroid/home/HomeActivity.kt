@@ -12,6 +12,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import com.automateandroid.claude.StoredClaudeSettings
 import com.automateandroid.phone.AndroidPhoneControl
 import com.automateandroid.phone.AndroidSpeechInput
 
@@ -24,10 +25,11 @@ class HomeActivity : ComponentActivity() {
         enableEdgeToEdge()
         val phone = AndroidPhoneControl(this)
         val speech = AndroidSpeechInput(this)
+        val claude = StoredClaudeSettings(applicationContext)
         setContent {
             val colors = if (isSystemInDarkTheme()) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)
             MaterialTheme(colorScheme = colors) {
-                HomeScreen(phone, speech, homePresses)
+                HomeScreen(phone, speech, claude, homePresses)
             }
         }
     }
