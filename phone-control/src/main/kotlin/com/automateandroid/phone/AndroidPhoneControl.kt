@@ -39,6 +39,9 @@ private val whatsAppPackages = listOf("com.whatsapp", "com.whatsapp.w4b")
 
 private const val MAX_NAMES = 500
 
+private val mapsLinks =
+    listOf("https://maps.app.goo.gl/", "https://goo.gl/maps/", "https://www.google.com/maps/", "https://maps.google.com/")
+
 class AndroidPhoneControl(context: Context) : PhoneControl {
     private val context = context.applicationContext
     private val launcherApps = this.context.getSystemService(LauncherApps::class.java)
@@ -190,6 +193,11 @@ class AndroidPhoneControl(context: Context) : PhoneControl {
     }
 
     override fun navigate(place: String): Boolean {
+        // A link the user saved from the maps app. It opens the place, with a button for directions.
+        if (mapsLinks.any { place.startsWith(it) }) {
+            val link = Intent(Intent.ACTION_VIEW, Uri.parse(place))
+            return start(Intent(link).setPackage("com.google.android.apps.maps")) || start(link)
+        }
         val directions = Uri.parse("https://www.google.com/maps/dir/?api=1").buildUpon()
             .appendQueryParameter("destination", place).build()
         return start(Intent(Intent.ACTION_VIEW, directions).setPackage("com.google.android.apps.maps")) ||

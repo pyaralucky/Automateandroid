@@ -65,6 +65,14 @@
     <string name="family_detail">Write or paste one person on each line, with a name and a number. Then say “call my wife”, “text my mother” or “call boss”. This list stays on your phone.</string>
     <string name="family_list">For example: My wife - number</string>
     <string name="family_unclear">These lines need both a name and a number:\n%1$s</string>
+    <string name="places">Saved places</string>
+    <string name="places_detail">Write one place on each line, with a short name and the address or a Google Maps link. Then say “navigate home” or “take me to the clinic”. This list stays on your phone, and only the place you ask for goes to your maps app.</string>
+    <string name="places_list">For example: Home - address</string>
+    <string name="places_unclear">These lines need a name, a dash and an address:\n%1$s</string>
+    <string name="ready">Ready messages</string>
+    <string name="ready_detail">Write one message on each line, with a short name and the full wording. Then say “tell my wife I’m leaving”. WhatsApp opens with your wording, and you tap send. Please leave out passwords, bank details and patient information.</string>
+    <string name="ready_list">For example: Leaving - full message</string>
+    <string name="ready_unclear">These lines need a name, a dash and a message:\n%1$s</string>
     <string name="save_list">Save</string>
     <string name="blocked_apps">Blocked apps</string>
     <string name="blocked_apps_detail">Commands never open the ticked apps. You can still tap their icons.</string>

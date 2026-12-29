@@ -86,6 +86,24 @@ class MessageTest {
         did("sms 9000000002: I'm late")
     }
 
+    @Test fun `telling someone uses the ready message`() {
+        People(ApplicationProvider.getApplicationContext()).save("My Wife - 9000000001")
+        ReadyMessages(ApplicationProvider.getApplicationContext()).save("Leaving - I'm leaving now, home in 30 minutes")
+        type("tell my wife that I'm leaving")
+        did("whatsapp 9000000001: I'm leaving now, home in 30 minutes")
+    }
+
+    @Test fun `telling someone anything else keeps the words`() {
+        type("tell priya to call me")
+        did("whatsapp 111: call me")
+    }
+
+    @Test fun `a misheard name is offered with the message kept`() {
+        type("tell Prya I'm late")
+        tap("Priya")
+        did("whatsapp 111: I'm late")
+    }
+
     @Test fun `cancel sends nothing`() {
         type("text priya saying hi")
         tap("Cancel")

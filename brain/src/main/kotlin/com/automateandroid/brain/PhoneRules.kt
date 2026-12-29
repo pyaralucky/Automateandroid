@@ -23,8 +23,15 @@ object PhoneRules {
         rule("""send\s+(?:an?\s+)?$SMS\s+to\s+(.+)"""),
     )
 
+    // Where the name ends is worked out later, from the contacts. "Tell me" and "tell him" are left to Claude.
+    private const val NOBODY = """(?!(?:me|us|him|her|them|it|the|an?|about|everyone|everybody|your|jarvis)\b)"""
+    private val tell = rule("""(?:tell|inform)\s+$NOBODY(.+?)""")
+    private val letKnow = rule("""let\s+$NOBODY(.+?)\s+know\s+(?:that\s+)?(.+)""")
+    private val bySms = rule("""\s+(?:by|via|on|in)\s+(?:an?\s+)?$SMS$""")
+    private val byWhatsApp = rule("""\s+(?:by|via|on|in)\s+$WHATSAPP$""")
+
     private val navigate = rule(
-        """(?:(?:navigate|(?:start\s+|get\s+|show\s+)?(?:navigation|directions)|take\s+me)\s+to|navigate)\s+(.+)""",
+        """(?:(?:navigate|(?:start\s+|get\s+|show\s+)?(?:navigation|directions)|take\s+me)\s+to|navigate|(?:(?:get\s+|show\s+)?directions|take\s+me)(?=\s+home\b))\s+(.+)""",
     )
     private val open = rule("""(?:open|launch|start)\s+(?:up\s+)?(?:the\s+)?(.+?)(?:\s+app)?""")
 
@@ -32,6 +39,7 @@ object PhoneRules {
     fun understand(text: String): Command? {
         val words = text.trim().replace(politeStart, "")
         ReminderRules.understand(words.replace(politeEnd, ""))?.let { return it }
+        tellSomeone(words.trim())?.let { return it }
         val start = messageStart.find(words)
         val order = (if (start == null) words else words.substring(0, start.range.first)).replace(politeEnd, "")
         val message = if (start == null) "" else words.substring(start.range.last + 1).trim()
@@ -44,6 +52,18 @@ object PhoneRules {
         navigate.matchEntire(whole)?.let { return Navigate(it.groupValues[1].trim()) }
         open.matchEntire(whole)?.let { return OpenApp(it.groupValues[1].trim()) }
         return if (start == null) call.matchEntire(order)?.let { Call(it.groupValues[1].trim()) } else null
+    }
+
+    /** "Tell Ravi I'm late" goes by WhatsApp, unless the user says "by SMS". */
+    private fun tellSomeone(words: String): Command? {
+        // Left to the check before Claude, which stops it and says why.
+        if (SensitiveCheck.isSensitive(words)) return null
+        val sms = bySms.containsMatchIn(words)
+        val order = words.replace(bySms, "").replace(byWhatsApp, "")
+        val (who, text) = tell.matchEntire(order)?.let { it.groupValues[1] to "" }
+            ?: letKnow.matchEntire(order)?.let { it.groupValues[1] to it.groupValues[2] }
+            ?: return null
+        return if (sms) Sms(who, text) else WhatsApp(who, text)
     }
 
     private fun List<Regex>.who(order: String) = firstNotNullOfOrNull { it.matchEntire(order) }?.groupValues?.get(1)?.trim()

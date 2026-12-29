@@ -18,6 +18,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import com.automateandroid.FakeClaude
+import androidx.test.core.app.ApplicationProvider
+import com.automateandroid.action.Places
 import com.automateandroid.FakePhone
 import com.automateandroid.FakeSpeech
 import com.automateandroid.phone.Screenshot
@@ -130,6 +132,14 @@ class CommandTest {
         type("play Arijit Singh")
         type("play Kesariya on YouTube")
         did("play Arijit Singh in com.spotify.music", "play Kesariya in test.YouTube")
+    }
+
+    @Test fun `a saved place is looked up by its short name`() {
+        Places(ApplicationProvider.getApplicationContext()).save("Home - 12 MG Road, Pune")
+        show()
+        type("take me home")
+        type("navigate to Pune Station")
+        did("navigate 12 MG Road, Pune", "navigate Pune Station")
     }
 
     @Test fun `an unknown app says so`() {

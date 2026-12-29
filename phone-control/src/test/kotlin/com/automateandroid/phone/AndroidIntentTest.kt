@@ -30,4 +30,11 @@ class AndroidIntentTest {
         assertEquals("com.google.android.apps.maps", intent.`package`)
         assertEquals("Café & Bar, MG Road #5", intent.data!!.getQueryParameter("destination"))
     }
+
+    @Test fun `a saved maps link is opened as it is`() {
+        phone.navigate("https://maps.app.goo.gl/abc")
+        assertEquals("https://maps.app.goo.gl/abc", shadowOf(app).nextStartedActivity.dataString)
+        phone.navigate("https://example.com/abc")
+        assertEquals("https://example.com/abc", shadowOf(app).nextStartedActivity.data!!.getQueryParameter("destination"))
+    }
 }

@@ -76,6 +76,23 @@ class PhoneRulesTest {
         }
     }
 
+    @Test fun `going home needs no to`() {
+        for (text in listOf("navigate home", "take me home", "directions home", "navigate to home")) {
+            assertEquals(text, Navigate("home"), PhoneRules.understand(text))
+        }
+    }
+
+    @Test fun `telling someone goes by WhatsApp unless SMS is named`() {
+        assertEquals(WhatsApp("my wife I'm leaving", ""), PhoneRules.understand("tell my wife I'm leaving"))
+        assertEquals(WhatsApp("my wife I think that we can go", ""), PhoneRules.understand("Jarvis, tell my wife I think that we can go"))
+        assertEquals(WhatsApp("Ravi I'm late", ""), PhoneRules.understand("tell Ravi I'm late on WhatsApp"))
+        assertEquals(Sms("Ravi I'm late", ""), PhoneRules.understand("tell Ravi I'm late by SMS"))
+        assertEquals(WhatsApp("Ravi", "I'm late"), PhoneRules.understand("let Ravi know that I'm late"))
+        for (text in listOf("tell me a joke", "tell him I'm late", "let me know the time", "tell the time", "tell", "tell Ravi the OTP is 4829")) {
+            assertNull(text, PhoneRules.understand(text))
+        }
+    }
+
     @Test fun `other ways to say call`() {
         for (text in listOf("please ring up Ravi", "call to Ravi", "make a call to Ravi", "make a phone call to Ravi", "give a call to Ravi")) {
             assertEquals(text, Call("Ravi"), PhoneRules.understand(text))

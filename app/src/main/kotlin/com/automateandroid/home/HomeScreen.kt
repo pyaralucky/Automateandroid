@@ -40,6 +40,10 @@ import androidx.lifecycle.withResumed
 import com.automateandroid.R
 import com.automateandroid.action.People
 import com.automateandroid.action.PeopleCard
+import com.automateandroid.action.Places
+import com.automateandroid.action.PlacesCard
+import com.automateandroid.action.ReadyMessages
+import com.automateandroid.action.ReadyMessagesCard
 import com.automateandroid.action.rememberPersonActions
 import com.automateandroid.brain.Agenda
 import com.automateandroid.brain.Call
@@ -118,9 +122,14 @@ fun HomeScreen(
     val talk = rememberTalk(speech, speaker, voice)
     val people = remember { People(context) }
     var editingPeople by remember { mutableStateOf(false) }
+    val places = remember { Places(context) }
+    var editingPlaces by remember { mutableStateOf(false) }
+    val ready = remember { ReadyMessages(context) }
+    var editingReady by remember { mutableStateOf(false) }
     val act = rememberPersonActions(
         phone,
         people,
+        ready,
         talk,
         homePresses,
         onAskClaude = spokenWords?.takeIf { claude.hasKey }?.let { words -> { askAgain?.invoke(words) } },
@@ -219,7 +228,7 @@ fun HomeScreen(
             is Remind -> plans.remind(options.filterIsInstance<Remind>().run { firstOrNull { it.at != null } ?: first() })
             is Agenda -> plans.show(best)
             is Control -> control(best)
-            is Navigate -> if (!phone.navigate(best.place)) tell(context.getString(R.string.cannot_navigate))
+            is Navigate -> if (!phone.navigate(places.address(best.place))) tell(context.getString(R.string.cannot_navigate))
         }
     }
 
@@ -296,6 +305,8 @@ fun HomeScreen(
         refused = null
         editingBlocked = false
         editingPeople = false
+        editingPlaces = false
+        editingReady = false
         settingUpClaude = false
         settingUpVoice = false
         showingRecent = false
@@ -332,12 +343,16 @@ fun HomeScreen(
     if (settingUpVoice) VoiceSettingsCard(voice, speech, onClose = { settingUpVoice = false })
     if (settingUpClaude) ClaudeSettingsCard(claude, onClose = { settingUpClaude = false })
     if (editingPeople) PeopleCard(people, onClose = { editingPeople = false })
+    if (editingPlaces) PlacesCard(places, onClose = { editingPlaces = false })
+    if (editingReady) ReadyMessagesCard(ready, onClose = { editingReady = false })
     if (editingBlocked) BlockedAppsCard(apps.orEmpty(), blocked, onClose = { editingBlocked = false })
 
     if (showingSettings) {
         SettingsScreen(
             listOf(
                 R.string.family to { editingPeople = true },
+                R.string.places to { editingPlaces = true },
+                R.string.ready to { editingReady = true },
                 R.string.reminders to plans.showReminders,
                 R.string.voice to { settingUpVoice = true },
                 R.string.open_from_any_app to { showingShortcuts = true },

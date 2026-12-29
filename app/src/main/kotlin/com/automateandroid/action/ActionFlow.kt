@@ -33,12 +33,15 @@ sealed interface ActionCard {
     data object ContactsNeeded : ActionCard
 }
 
+// "Tell Ravi to call me" is sent as "call me".
+private val joiner = Regex("""^(?:that|to)\s+""", RegexOption.IGNORE_CASE)
+
 /**
  * Turns a command about a person into one number the user has agreed to. Calls and SMS stop at a
  * confirm card. WhatsApp and the messages app open at once, because nothing is sent until the
  * user taps send there.
  */
-class ActionFlow(private val phone: PhoneControl, private val people: People) {
+class ActionFlow(private val phone: PhoneControl, private val people: People, private val ready: ReadyMessages) {
     var card by mutableStateOf<ActionCard?>(null)
         private set
 
@@ -54,11 +57,9 @@ class ActionFlow(private val phone: PhoneControl, private val people: People) {
             return
         }
         for (command in options) {
-            val who = command.who.withoutMy()
-            val entries = similarContacts(people.all, who) + phone.findSimilarContacts(who)
-            if (entries.isEmpty()) continue
+            val (guessed, entries) = guess(command) ?: continue
             // Even a single guess has to be picked by the user.
-            card = ActionCard.Choose(command, entries, guesses = true)
+            card = ActionCard.Choose(guessed, entries, guesses = true)
             return
         }
         card = ActionCard.NobodyFound(options.first().who)
@@ -68,11 +69,11 @@ class ActionFlow(private val phone: PhoneControl, private val people: People) {
         card = when (command) {
             is Call -> ActionCard.ConfirmCall(entry)
             is Sms -> when {
-                phone.canSendSms -> ActionCard.ConfirmSms(entry, command.text)
-                phone.openSms(entry.number, command.text) -> null
+                phone.canSendSms -> ActionCard.ConfirmSms(entry, ready.wording(command.text))
+                phone.openSms(entry.number, ready.wording(command.text)) -> null
                 else -> ActionCard.NoMessagesApp
             }
-            is WhatsApp -> when (val result = phone.openWhatsApp(entry.number, command.text)) {
+            is WhatsApp -> when (val result = phone.openWhatsApp(entry.number, ready.wording(command.text))) {
                 WhatsAppResult.Opened -> null
                 else -> ActionCard.WhatsAppProblem(entry, result)
             }
@@ -100,20 +101,29 @@ class ActionFlow(private val phone: PhoneControl, private val people: People) {
 
     private suspend fun match(command: PersonCommand): Pair<PersonCommand, List<PhoneEntry>>? {
         find(command.who).ifEmpty { null }?.let { return command to it }
+        return splits(command).firstNotNullOfOrNull { split ->
+            val who = split.who
+            known(who).ifEmpty { find(who).filter { it.isCalled(who.withoutMy()) } }.ifEmpty { null }?.let { split to it }
+        }
+    }
+
+    private suspend fun guess(command: PersonCommand): Pair<PersonCommand, List<PhoneEntry>>? =
+        (listOf(command) + splits(command)).firstNotNullOfOrNull { option ->
+            val who = option.who.withoutMy()
+            (similarContacts(people.all, who) + phone.findSimilarContacts(who)).ifEmpty { null }?.let { option to it }
+        }
+
+    /** "Text Ravi I'm late" has no "saying", so these are the ways the name could end and the message begin. */
+    private fun splits(command: PersonCommand): List<PersonCommand> {
         val withText: (who: String, text: String) -> PersonCommand = when {
             command is Sms && command.text.isEmpty() -> ::Sms
             command is WhatsApp && command.text.isEmpty() -> ::WhatsApp
-            else -> return null
+            else -> return emptyList()
         }
-        // "text Ravi I'm late" has no "saying", so look for the contact at the start of it.
         val words = command.who.split(' ').filter { it.isNotEmpty() }
-        for (count in minOf(words.size - 1, 4) downTo 1) {
-            val who = words.take(count).joinToString(" ")
-            if (who.equals("my", ignoreCase = true)) break
-            val entries = known(who).ifEmpty { find(who).filter { it.isCalled(who.withoutMy()) } }
-            if (entries.isNotEmpty()) return withText(who, words.drop(count).joinToString(" ")) to entries
-        }
-        return null
+        return (minOf(words.size - 1, 4) downTo 1).map { count ->
+            withText(words.take(count).joinToString(" "), words.drop(count).joinToString(" ").replace(joiner, ""))
+        }.filterNot { it.who.equals("my", ignoreCase = true) }
     }
 
     /** What [who] stands for without looking in the contacts: a number, or someone in the user's own list. */
