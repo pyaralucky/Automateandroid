@@ -5,11 +5,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -17,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.automateandroid.R
 import com.automateandroid.phone.Reminder
@@ -28,6 +31,7 @@ internal fun PlanCards(
     onTime: (what: String, time: LocalDateTime) -> Unit,
     onAskClaude: (() -> Unit)?,
     onDelete: (Reminder) -> Unit,
+    onRing: (Boolean) -> Unit,
     onOpenAppInfo: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -57,6 +61,17 @@ internal fun PlanCards(
             action = { Button(onOpenAppInfo) { Text(stringResource(R.string.open_settings)) } },
         ) { Text(stringResource(R.string.notifications_off_detail)) }
         is PlanCard.Reminders -> Card(stringResource(R.string.reminders), onClose) {
+            Row(
+                Modifier.fillMaxWidth().toggleable(card.ring, role = Role.Switch, onValueChange = onRing),
+                Arrangement.spacedBy(12.dp),
+                Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.ring_aloud))
+                    Text(stringResource(R.string.ring_aloud_detail), style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(card.ring, onCheckedChange = null)
+            }
             if (card.all.isEmpty()) Text(stringResource(R.string.no_reminders))
             card.all.forEach { reminder ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

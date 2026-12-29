@@ -46,6 +46,7 @@ class VoiceTest {
     private val phone = FakePhone(listOf(PhoneEntry("Priya", "111"), PhoneEntry("Ravi", "222")))
     private val permissions = FakePermissions()
     private val homePresses = mutableIntStateOf(0)
+    private val listenRequests = mutableIntStateOf(0)
     private val settings = StoredVoiceSettings(app)
 
     private fun tapMic(speech: FakeSpeech, micAllowed: Boolean = true) {
@@ -53,7 +54,7 @@ class VoiceTest {
         if (micAllowed) shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
         compose.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides permissions) {
-                MaterialTheme { HomeScreen(phone, speech, FakeClaude(), homePresses.intValue) }
+                MaterialTheme { HomeScreen(phone, speech, FakeClaude(), homePresses.intValue, listenRequests.intValue) }
             }
         }
         compose.onNodeWithContentDescription("Speak a command").performClick()
@@ -160,6 +161,19 @@ class VoiceTest {
         homePresses.intValue++
         compose.onNodeWithText("Listening…").assertDoesNotExist()
         assertEquals(listOf("listen offline", "stopped", "listen offline", "stopped"), speech.log)
+    }
+
+    @Test fun `the assistant shortcut listens again, also while a card is open`() {
+        val speech = FakeSpeech()
+        tapMic(speech)
+        speech.finish(Heard(listOf("call Priya")))
+        sees("Call Priya?")
+        homePresses.intValue++
+        listenRequests.intValue++
+        sees("Listening…")
+        compose.onNodeWithText("Call Priya?").assertDoesNotExist()
+        assertEquals(listOf("listen offline", "stopped", "listen offline"), speech.log)
+        assertEquals(emptyList<String>(), phone.log)
     }
 
     @Test fun `without the microphone it explains and does not listen`() {

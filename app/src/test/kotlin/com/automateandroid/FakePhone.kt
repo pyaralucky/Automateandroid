@@ -58,8 +58,13 @@ class FakePhone(private val contacts: List<PhoneEntry> = emptyList()) : PhoneCon
     override fun deleteReminder(id: Long) {
         reminders.removeAll { it.id == id }
     }
+    override var remindersRing = true
+    override fun silenceReminder() = Unit
     override fun canShowReminders() = showsReminders
     override suspend fun calendarEvents(day: LocalDate) = events[day].orEmpty()
+    var assistant = false
+    override fun isAssistant() = assistant
+    override fun openAssistantSettings() = log.add("assistant settings")
     override fun isDefaultHome() = home
     override fun openHomeAppSettings() = log.add("home settings")
 }

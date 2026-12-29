@@ -83,11 +83,23 @@ interface PhoneControl {
 
     fun deleteReminder(id: Long)
 
+    /** Reminders ring with the alarm sound and volume, also when the phone is on silent or vibrate. */
+    var remindersRing: Boolean
+
+    /** Ends the sound of a ringing reminder. It stays as a notification. */
+    fun silenceReminder()
+
     /** False when the user has turned this app's notifications off, or not allowed them yet. */
     fun canShowReminders(): Boolean
 
     /** What the phone's calendars have for [day], in order. Needs the calendar permission. */
     suspend fun calendarEvents(day: LocalDate): List<CalendarEvent>
+
+    /** The phone opens this app when the user calls up the assistant, for example with the power button. */
+    fun isAssistant(): Boolean
+
+    /** Opens the phone's own screen for choosing the assistant. */
+    fun openAssistantSettings(): Boolean
 
     fun isDefaultHome(): Boolean
 

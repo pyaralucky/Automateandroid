@@ -57,7 +57,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.withResumed
 import com.automateandroid.R
 import com.automateandroid.action.rememberPersonActions
 import com.automateandroid.brain.Agenda
@@ -94,9 +96,10 @@ import kotlinx.coroutines.withContext
 private val IconSize = 52.dp
 
 @Composable
-fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings, homePresses: Int) {
+fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings, homePresses: Int, listenRequests: Int = 0) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val grid = rememberLazyGridState()
     // Null until the first list has loaded, so "no app matches" never flashes up.
     val apps by remember(phone) { phone.installedApps() }.collectAsStateWithLifecycle(initialValue = null)
@@ -105,6 +108,7 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
     val command = remember(query) { PhoneRules.understand(query) }
     val blocked = remember { BlockedApps(context) }
     val recent = remember { RecentCommands(context) }
+    var showingShortcuts by remember { mutableStateOf(false) }
     var showingRecent by remember { mutableStateOf(false) }
     var refused by remember { mutableStateOf<InstalledApp?>(null) }
     var editingBlocked by remember { mutableStateOf(false) }
@@ -234,7 +238,15 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
         settingUpClaude = false
         settingUpVoice = false
         showingRecent = false
+        showingShortcuts = false
         if (homePresses > 0) clearSearch()
+    }
+    // After the effects of homePresses, which close everything that was open.
+    LaunchedEffect(listenRequests) {
+        if (listenRequests > 0) {
+            // The phone gives the microphone only to an app that is on the screen.
+            lifecycle.withResumed { listen() }
+        }
     }
     // One effect for both: two scrolls waiting for the first layout crash the grid.
     LaunchedEffect(homePresses, query) { grid.scrollToItem(0) }
@@ -251,6 +263,7 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
             onClose = { refused = null },
         )
     }
+    if (showingShortcuts) ShortcutCard(phone, onClose = { showingShortcuts = false })
     if (showingRecent) RecentCommandsCard(recent, onClose = { showingRecent = false })
     if (settingUpVoice) VoiceSettingsCard(voice, speech, onClose = { settingUpVoice = false })
     if (settingUpClaude) ClaudeSettingsCard(claude, onClose = { settingUpClaude = false })
@@ -262,6 +275,7 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
                 isHome,
                 onVoice = { settingUpVoice = true },
                 onClaude = { settingUpClaude = true },
+                onShortcuts = { showingShortcuts = true },
                 onReminders = plans.showReminders,
                 onRecent = { showingRecent = true },
                 onBlockedApps = { editingBlocked = true },
@@ -352,6 +366,7 @@ private fun TopButtons(
     isHome: Boolean,
     onVoice: () -> Unit,
     onClaude: () -> Unit,
+    onShortcuts: () -> Unit,
     onReminders: () -> Unit,
     onRecent: () -> Unit,
     onBlockedApps: () -> Unit,
@@ -373,6 +388,7 @@ private fun TopButtons(
                 )
                 item(R.string.reminders, onReminders)
                 item(R.string.voice, onVoice)
+                item(R.string.open_from_any_app, onShortcuts)
                 item(R.string.claude, onClaude)
                 item(R.string.recent_commands, onRecent)
                 item(R.string.blocked_apps, onBlockedApps)

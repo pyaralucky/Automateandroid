@@ -141,11 +141,21 @@ class AndroidPhoneControl(context: Context) : PhoneControl {
 
     override fun deleteReminder(id: Long) = reminders.delete(id)
 
+    override var remindersRing: Boolean by reminders::ringAloud
+
+    override fun silenceReminder() = RingService.silence()
+
     override fun canShowReminders(): Boolean = reminders.canShow()
 
     override suspend fun calendarEvents(day: LocalDate): List<CalendarEvent> = withContext(Dispatchers.IO) {
         loadEvents(context, day)
     }
+
+    override fun isAssistant(): Boolean =
+        context.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
+
+    override fun openAssistantSettings(): Boolean =
+        start(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) || start(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
 
     override fun isDefaultHome(): Boolean =
         context.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)

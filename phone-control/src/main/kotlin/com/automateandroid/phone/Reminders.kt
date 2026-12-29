@@ -13,9 +13,14 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-private const val CHANNEL = "reminders"
+/** For reminders that only notify. The phone plays its usual notification sound. */
+private const val QUIET_CHANNEL = "reminders"
+
+/** For reminders that ring. [RingService] makes the sound, so the channel itself has none. */
+private const val RING_CHANNEL = "ringing_reminders"
 private const val SHOW = "com.automateandroid.SHOW_REMINDER"
 private const val SNOOZE = "com.automateandroid.SNOOZE_REMINDER"
+private const val STOP = "com.automateandroid.STOP_REMINDER"
 private const val SNOOZE_MILLIS = 10 * 60 * 1000L
 
 /** Keeps the reminders on the phone and shows each one as a notification when its time comes. */
@@ -23,6 +28,11 @@ internal class Reminders(private val context: Context) {
     private val store = context.getSharedPreferences("reminders", Context.MODE_PRIVATE)
     private val alarms = context.getSystemService(AlarmManager::class.java)
     private val notifications = context.getSystemService(NotificationManager::class.java)
+
+    /** Rings like an alarm, also when the phone is on silent. Otherwise it is an ordinary notification. */
+    var ringAloud: Boolean
+        get() = store.getBoolean("ring_aloud", true)
+        set(value) = store.edit().putBoolean("ring_aloud", value).apply()
 
     fun all(): List<Reminder> = try {
         val json = JSONArray(store.getString("reminders", null) ?: "[]")
@@ -47,8 +57,11 @@ internal class Reminders(private val context: Context) {
         alarms.cancel(broadcast(SHOW, id))
     }
 
-    fun canShow(): Boolean =
-        notifications.areNotificationsEnabled() && notifications.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+    fun canShow(): Boolean {
+        val channel = if (ringAloud) RING_CHANNEL else QUIET_CHANNEL
+        return notifications.areNotificationsEnabled() &&
+            notifications.getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE
+    }
 
     /** After a restart the phone has forgotten every alarm. One that is overdue then shows at once. */
     fun scheduleAll() = all().forEach(::schedule)
@@ -57,25 +70,41 @@ internal class Reminders(private val context: Context) {
         val reminder = all().find { it.id == id } ?: return
         // It stays in the list if it cannot be shown, so that it is not lost.
         if (!canShow()) return
-        notifications.createNotificationChannel(
-            NotificationChannel(CHANNEL, context.getString(R.string.reminders), NotificationManager.IMPORTANCE_HIGH),
-        )
-        notifications.notify(CHANNEL, id.toInt(), notification(reminder))
+        if (!ringAloud || !RingService.start(context, reminder)) {
+            notifications.notify(id.toInt(), notification(reminder, rings = false))
+        }
         save(all().filter { it.id != id })
     }
 
     fun snooze(id: Long, text: String) {
-        notifications.cancel(CHANNEL, id.toInt())
+        stop(id)
         add(text, System.currentTimeMillis() + SNOOZE_MILLIS)
     }
 
-    private fun notification(reminder: Reminder): Notification {
+    fun stop(id: Long) {
+        RingService.dismiss(id)
+        notifications.cancel(id.toInt())
+    }
+
+    /** Puts the reminder back without its Stop button, once it has rung long enough. */
+    fun keepAfterRinging(reminder: Reminder) =
+        notifications.notify(reminder.id.toInt(), notification(reminder, rings = true, ringing = false))
+
+    fun notification(reminder: Reminder, rings: Boolean, ringing: Boolean = rings): Notification {
+        val channel = if (rings) {
+            NotificationChannel(RING_CHANNEL, context.getString(R.string.ringing_reminders), NotificationManager.IMPORTANCE_HIGH)
+                .apply { setSound(null, null) }
+        } else {
+            NotificationChannel(QUIET_CHANNEL, context.getString(R.string.reminders), NotificationManager.IMPORTANCE_HIGH)
+        }
+        notifications.createNotificationChannel(channel)
+        val stop = broadcast(STOP, reminder.id)
         val snooze = Notification.Action.Builder(
             null,
             context.getString(R.string.snooze),
             broadcast(SNOOZE, reminder.id, reminder.text),
         ).build()
-        return Notification.Builder(context, CHANNEL)
+        return Notification.Builder(context, channel.id)
             .setSmallIcon(R.drawable.ic_reminder)
             .setContentTitle(reminder.text)
             .setContentText(context.getString(R.string.reminder))
@@ -87,6 +116,13 @@ internal class Reminders(private val context: Context) {
             .setShowWhen(true)
             .setAutoCancel(true)
             .setContentIntent(openApp())
+            .setOnlyAlertOnce(true)
+            .setDeleteIntent(stop)
+            .apply {
+                if (ringing) addAction(Notification.Action.Builder(null, context.getString(R.string.stop), stop).build())
+                // Otherwise the phone may hold it back for ten seconds.
+                if (ringing) setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+            }
             .addAction(snooze)
             .build()
     }
@@ -128,6 +164,7 @@ class ReminderReceiver : BroadcastReceiver() {
         when (intent.action) {
             SHOW -> if (id != null) reminders.show(id)
             SNOOZE -> if (id != null) reminders.snooze(id, intent.getStringExtra("text").orEmpty())
+            STOP -> if (id != null) reminders.stop(id)
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> reminders.scheduleAll()
         }
     }

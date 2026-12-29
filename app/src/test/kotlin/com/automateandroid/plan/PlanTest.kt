@@ -70,6 +70,15 @@ class PlanTest {
         assertTrue(phone.reminders.isEmpty())
     }
 
+    @Test fun `ringing can be switched off`() {
+        type("remind me to call Ravi in an hour")
+        tap("Settings")
+        tap("Reminders")
+        tap("Ring like an alarm")
+        assertEquals(false, phone.remindersRing)
+        sees("call Ravi")
+    }
+
     @Test fun `without a time it asks`() {
         type("remind me to call Ravi")
         sees("When should I remind you?")

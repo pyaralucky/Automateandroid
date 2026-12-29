@@ -2,5 +2,7 @@
 <resources>
     <string name="reminders">Reminders</string>
     <string name="reminder">Reminder</string>
+    <string name="ringing_reminders">Ringing reminders</string>
+    <string name="stop">Stop</string>
     <string name="snooze">In 10 minutes</string>
 </resources>

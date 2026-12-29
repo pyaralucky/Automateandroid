@@ -6,12 +6,17 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
+import android.os.Looper
+import android.os.Vibrator
 import androidx.test.core.app.ApplicationProvider
+import java.time.Duration
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowAlarmManager
@@ -26,6 +31,7 @@ class RemindersTest {
 
     @Before fun allow() {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        phone.remindersRing = false
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
     }
 
@@ -75,5 +81,46 @@ class RemindersTest {
         notifications.setNotificationsEnabled(false)
         ring()
         assertEquals(1, phone.reminders().size)
+    }
+
+    /** Starts the service the way the phone does after a reminder has asked for it. */
+    private fun ringAloud(text: String) = Robolectric.buildService(RingService::class.java, run {
+        phone.remindersRing = true
+        phone.addReminder(text, later)
+        ring()
+        shadowOf(app).nextStartedService
+    }).create().startCommand(0, 1)
+
+    private fun actions() = notifications.allNotifications.single().actions.map { it.title.toString() }
+
+    @Test fun `it rings on the alarm volume until it is stopped`() {
+        val service = ringAloud("call Ravi").get()
+        assertEquals("call Ravi", shadowOf(service).lastForegroundNotification.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals(listOf("Stop", "In 10 minutes"), actions())
+        assertTrue(shadowOf(app.getSystemService(Vibrator::class.java)).isVibrating)
+        receive(shadowOf(notifications.allNotifications.single().actions.first().actionIntent).savedIntent)
+        assertTrue(shadowOf(service).isStoppedBySelf)
+        assertFalse(shadowOf(app.getSystemService(Vibrator::class.java)).isVibrating)
+        assertTrue(notifications.allNotifications.isEmpty())
+    }
+
+    @Test fun `after 30 seconds, or when the app is opened, it is quiet but can still be read`() {
+        for (end in listOf({ shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(31)) }, { phone.silenceReminder() })) {
+            val service = ringAloud("call Ravi")
+            end()
+            assertTrue(shadowOf(service.get()).isStoppedBySelf)
+            assertFalse(shadowOf(app.getSystemService(Vibrator::class.java)).isVibrating)
+            assertEquals(listOf("In 10 minutes"), actions())
+            service.destroy()
+            app.getSystemService(NotificationManager::class.java).cancelAll()
+        }
+    }
+
+    @Test fun `asking for ten more minutes stops the sound`() {
+        val service = ringAloud("call Ravi")
+        receive(shadowOf(notifications.allNotifications.single().actions.last().actionIntent).savedIntent)
+        assertTrue(shadowOf(service.get()).isStoppedBySelf)
+        assertTrue(notifications.allNotifications.isEmpty())
+        assertEquals(listOf("call Ravi"), phone.reminders().map { it.text })
     }
 }

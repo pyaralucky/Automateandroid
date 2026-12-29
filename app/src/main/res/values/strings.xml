@@ -53,6 +53,8 @@
     <string name="tomorrow_at_nine">Tomorrow at 9 in the morning</string>
     <string name="notifications_off">Jarvis can’t show reminders yet</string>
     <string name="notifications_off_detail">The reminder is saved, but notifications are off for Jarvis. Open settings, tap Notifications and allow them.</string>
+    <string name="ring_aloud">Ring like an alarm</string>
+    <string name="ring_aloud_detail">Rings for 30 seconds at the alarm volume, also on silent or vibrate. Switch it off to follow the phone’s sound mode.</string>
     <string name="no_reminders">No reminders. Say something like “remind me to call Ravi at 5 pm”.</string>
     <string name="delete">Delete</string>
     <string name="all_day">All day</string>
@@ -60,6 +62,15 @@
     <string name="reminder_item">Reminder: %1$s</string>
     <string name="nothing_planned">Nothing planned.</string>
     <string name="calendar_not_allowed">Jarvis can’t read your calendar, so this shows only reminders. To change that, allow Calendar in the app’s permissions.</string>
+    <string name="open_from_any_app">Open from any app</string>
+    <string name="assistant_button">Assistant shortcut</string>
+    <string name="is_assistant">✓ Jarvis is the phone’s assistant. The phone’s assistant shortcut, often holding the power button or swiping up from a bottom corner, opens it listening.</string>
+    <string name="not_assistant">Choose Jarvis as the phone’s assistant app. The phone’s assistant shortcut, often holding the power button or swiping up from a bottom corner, then opens it listening. It replaces Google Assistant or Gemini there.</string>
+    <string name="choose_assistant">Choose the assistant app</string>
+    <string name="quick_settings_button">Quick Settings button</string>
+    <string name="quick_settings_detail">Swipe down from the top in any app and tap Jarvis.</string>
+    <string name="quick_settings_by_hand">Swipe down from the top twice, tap the pencil and drag Jarvis up. Then you can tap it in any app.</string>
+    <string name="add_button">Add the button</string>
     <string name="settings">Settings</string>
     <string name="voice">Voice</string>
     <string name="voice_settings">Voice settings</string>

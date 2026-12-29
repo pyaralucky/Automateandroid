@@ -37,7 +37,7 @@ sealed interface PlanCard {
 
     /** The reminder is saved, but the phone will not show it. */
     data object NotificationsOff : PlanCard
-    data class Reminders(val all: List<Reminder>) : PlanCard
+    data class Reminders(val all: List<Reminder>, val ring: Boolean) : PlanCard
 
     /** [events] is null without the calendar permission. */
     data class Day(val date: LocalDate, val reminders: List<Reminder>, val events: List<CalendarEvent>?) : PlanCard
@@ -105,6 +105,10 @@ fun rememberPlans(phone: PhoneControl, homePresses: Int, onAskClaude: (() -> Uni
         }
     }
 
+    fun showReminders() {
+        card = PlanCard.Reminders(phone.reminders(), phone.remindersRing)
+    }
+
     LaunchedEffect(homePresses) { card = null }
 
     PlanCards(
@@ -121,7 +125,11 @@ fun rememberPlans(phone: PhoneControl, homePresses: Int, onAskClaude: (() -> Uni
         },
         onDelete = {
             phone.deleteReminder(it.id)
-            card = PlanCard.Reminders(phone.reminders())
+            showReminders()
+        },
+        onRing = {
+            phone.remindersRing = it
+            showReminders()
         },
         onOpenAppInfo = {
             card = null
@@ -129,7 +137,7 @@ fun rememberPlans(phone: PhoneControl, homePresses: Int, onAskClaude: (() -> Uni
         },
         onClose = { card = null },
     )
-    return Plans(::remind, ::show, showReminders = { card = PlanCard.Reminders(phone.reminders()) })
+    return Plans(::remind, ::show, ::showReminders)
 }
 
 internal fun LocalDateTime.millis() = atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()

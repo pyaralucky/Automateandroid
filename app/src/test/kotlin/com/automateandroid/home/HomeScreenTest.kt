@@ -27,6 +27,14 @@ class HomeScreenTest {
     private val phone = FakePhone()
     private val homePresses = mutableIntStateOf(0)
 
+    @Test fun `the settings say how to open it from any app`() {
+        show()
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Open from any app").performClick()
+        compose.onNodeWithText("Choose the assistant app").performClick()
+        assertEquals(listOf("assistant settings"), phone.log)
+    }
+
     private fun show() = compose.setContent { MaterialTheme { HomeScreen(phone, FakeSpeech(), FakeClaude(), homePresses.intValue) } }
 
     private val searchBox get() = compose.onNode(hasSetTextAction())
