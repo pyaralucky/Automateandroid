@@ -23,6 +23,9 @@ data class Play(val what: String, val app: String = "") : Control
 
 data object Battery : Control
 
+/** Of the app that was open when the user called up the assistant. */
+data object TakeScreenshot : Control
+
 /** For what Android lets only the user switch. */
 data class ShowSetting(val page: SettingsPage) : Control
 

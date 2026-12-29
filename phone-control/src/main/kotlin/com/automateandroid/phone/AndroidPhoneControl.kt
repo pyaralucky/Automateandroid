@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.SearchManager
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -162,6 +163,24 @@ class AndroidPhoneControl(context: Context) : PhoneControl {
     }
 
     override fun battery(): BatteryState? = switches.battery()
+
+    override suspend fun saveScreenshot(): Screenshot {
+        val picture = HeldScreen.take()
+        return when {
+            picture != null -> withContext(Dispatchers.IO) { saveScreenshot(context, picture) }?.let { Screenshot.Saved(it, picture) } ?: Screenshot.Failed
+            AssistantService.isOn(context) -> Screenshot.NoScreen
+            else -> Screenshot.NotAssistant
+        }
+    }
+
+    override fun dropScreenshot() = HeldScreen.drop()
+
+    override fun sharePicture(place: Uri): Boolean {
+        val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, place)
+        // The clip is what lets the other app read this one picture.
+        send.clipData = ClipData.newRawUri(null, place)
+        return start(Intent.createChooser(send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
+    }
 
     override fun openSystemPage(page: SystemPage): Boolean = when (page) {
         SystemPage.Wifi -> start(Intent(Settings.Panel.ACTION_WIFI)) || start(Intent(Settings.ACTION_WIFI_SETTINGS))

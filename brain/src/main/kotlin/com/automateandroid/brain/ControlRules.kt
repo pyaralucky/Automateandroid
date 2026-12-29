@@ -51,6 +51,10 @@ internal object ControlRules {
             """|is\s+(?:my|the)\s+phone\s+charging""",
     )
 
+    private val screenshot = rule(
+        """(?:(?:take|get|grab|capture|make|save)\s+)?(?:an?\s+|the\s+)?screen\s?shot(?:\s+(?:of\s+)?(?:this|it|(?:the|this|my)\s+(?:screen|page|app)))?|(?:capture|save)\s+(?:the|this|my)\s+screen""",
+    )
+
     private const val PAGE = """(?:the\s+|my\s+)?(wi[\s-]?fi|blue\s?tooth|do\s+not\s+disturb|dnd)"""
     private val page = rule("""(?:$SWITCH\s+)?(?:on|off)\s+$PAGE|(?:$SWITCH\s+)?$PAGE\s+(?:on|off)|(?:open|show|enable|disable)\s+$PAGE(?:\s+settings)?|$PAGE\s+settings""")
 
@@ -58,6 +62,7 @@ internal object ControlRules {
         val text = words.trim().replace(Regex("""\s+"""), " ")
         return timer(text) ?: torch(text) ?: level(text) ?: music(text) ?: when {
             battery.matches(text) -> Battery
+            screenshot.matches(text) -> TakeScreenshot
             else -> page.matchEntire(text)?.let { ShowSetting(pageNamed(it.firstGroup())) }
         }
     }

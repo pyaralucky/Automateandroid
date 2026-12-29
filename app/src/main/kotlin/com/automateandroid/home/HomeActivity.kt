@@ -47,6 +47,11 @@ class HomeActivity : ComponentActivity() {
         phone.silenceReminder()
     }
 
+    override fun onStop() {
+        super.onStop()
+        phone.dropScreenshot()
+    }
+
     override fun onDestroy() {
         speaker.close()
         super.onDestroy()

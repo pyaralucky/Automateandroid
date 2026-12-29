@@ -1,6 +1,8 @@
 package com.automateandroid.phone
 
+import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
@@ -21,6 +23,18 @@ data class Reminder(val id: Long, val text: String, val time: Long)
 data class CalendarEvent(val title: String, val start: Long?, val place: String = "")
 
 enum class WhatsAppResult { Opened, NotInstalled, NumberNotComplete }
+
+sealed interface Screenshot {
+    /** It is in the gallery, at [place]. */
+    data class Saved(val place: Uri, val picture: Bitmap) : Screenshot
+
+    /** This app was opened by itself, or the user or the app on the screen does not allow pictures. */
+    data object NoScreen : Screenshot
+
+    /** Only the phone's assistant is given the screen. */
+    data object NotAssistant : Screenshot
+    data object Failed : Screenshot
+}
 
 data class BatteryState(val percent: Int, val charging: Boolean)
 
@@ -107,6 +121,15 @@ interface PhoneControl {
 
     /** Null if the phone does not say. */
     fun battery(): BatteryState?
+
+    /** Saves the screen that was showing when the user called up the assistant. */
+    suspend fun saveScreenshot(): Screenshot
+
+    /** Forgets that screen. For when the user has moved on. */
+    fun dropScreenshot()
+
+    /** Lets the user pick an app to send the picture at [place] with. */
+    fun sharePicture(place: Uri): Boolean
 
     /** Opens a switch that Android leaves to the user. */
     fun openSystemPage(page: SystemPage): Boolean

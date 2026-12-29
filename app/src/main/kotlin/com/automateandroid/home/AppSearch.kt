@@ -17,6 +17,10 @@ fun appsNamed(apps: List<InstalledApp>, name: String): List<InstalledApp> {
     return apps.filter { "google" + it.label.lettersOnly() == wanted }
 }
 
+/** Where music plays when the user names no app. Null leaves the choice to the phone. */
+fun usualMusicApp(apps: List<InstalledApp>, blocked: BlockedApps): InstalledApp? =
+    apps.find { it.packageName == "com.spotify.music" && it !in blocked }
+
 /** The app that sounds most like [name], for when none matches. Only a guess, so do not open it. */
 fun similarApp(apps: List<InstalledApp>, name: String): InstalledApp? =
     apps.mapNotNull { app -> soundDistance(name, app.label)?.let { app to it } }.minByOrNull { it.second }?.first

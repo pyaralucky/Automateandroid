@@ -53,6 +53,13 @@
     <string name="bluetooth_settings">Bluetooth settings</string>
     <string name="dnd_settings">Do Not Disturb settings</string>
     <string name="switch_it_yourself">Android lets only you switch this. Here is the setting.</string>
+    <string name="cannot_share">Could not open the share menu</string>
+    <string name="take_screenshot">Take a screenshot</string>
+    <string name="screenshot">Screenshot</string>
+    <string name="screenshot_saved">Screenshot saved in your gallery</string>
+    <string name="screenshot_no_screen">I have no picture of an app. Open the app first, call me up over it, then say “take a screenshot”. If that doesn’t help, switch on “Use text from screen” and “Use screenshot” in the phone’s assistant settings.</string>
+    <string name="screenshot_not_assistant">To take screenshots, Jarvis has to be the phone’s assistant. Choose Jarvis here.</string>
+    <string name="screenshot_failed">Could not save the screenshot</string>
     <string name="cannot_navigate">Could not open a maps app</string>
     <string name="blocked_apps">Blocked apps</string>
     <string name="blocked_apps_detail">Commands never open the ticked apps. You can still tap their icons.</string>
@@ -99,7 +106,7 @@
     <string name="calendar_not_allowed">Jarvis can’t read your calendar, so this shows only reminders. To change that, allow Calendar in the app’s permissions.</string>
     <string name="open_from_any_app">Open from any app</string>
     <string name="assistant_button">Assistant shortcut</string>
-    <string name="is_assistant">✓ Jarvis is the phone’s assistant. The phone’s assistant shortcut, often holding the power button or swiping up from a bottom corner, opens it listening.</string>
+    <string name="is_assistant">✓ Jarvis is the phone’s assistant. The phone’s assistant shortcut, often holding the power button or swiping up from a bottom corner, opens it listening. Over any app, say “take a screenshot” and Jarvis saves it.</string>
     <string name="not_assistant">Choose Jarvis as the phone’s assistant app. The phone’s assistant shortcut, often holding the power button or swiping up from a bottom corner, then opens it listening. It replaces Google Assistant or Gemini there.</string>
     <string name="choose_assistant">Choose the assistant app</string>
     <string name="quick_settings_button">Quick Settings button</string>

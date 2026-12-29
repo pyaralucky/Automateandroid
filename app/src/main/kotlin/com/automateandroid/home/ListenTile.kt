@@ -17,7 +17,7 @@ class ListenTile : TileService() {
     }
 
     override fun onClick() = unlockAndRun {
-        val open = HomeActivity.listenIntent(this)
+        val open = Intent(this, CallUpActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startActivityAndCollapse(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE))
         } else {

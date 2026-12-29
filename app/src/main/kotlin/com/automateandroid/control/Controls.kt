@@ -5,6 +5,9 @@ import android.icu.text.MeasureFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
 import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -14,9 +17,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.automateandroid.R
 import com.automateandroid.brain.Battery
 import com.automateandroid.brain.Brightness
@@ -30,14 +37,17 @@ import com.automateandroid.brain.SettingsPage
 import com.automateandroid.brain.ShowSetting
 import com.automateandroid.brain.ShowTimers
 import com.automateandroid.brain.StartTimer
+import com.automateandroid.brain.TakeScreenshot
 import com.automateandroid.brain.Torch
 import com.automateandroid.brain.Volume
 import com.automateandroid.phone.MediaKey
 import com.automateandroid.phone.PhoneControl
+import com.automateandroid.phone.Screenshot
 import com.automateandroid.phone.SystemPage
 import com.automateandroid.voice.SpokenCard
 import com.automateandroid.voice.Talk
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 private const val VOLUME_STEP = 15
 private const val BRIGHTNESS_STEP = 20
@@ -48,6 +58,7 @@ private const val LOWEST_BRIGHTNESS = 5
 /**
  * Returns the function that carries out a control. [onNoTimers] sets a reminder instead when the
  * phone's clock app has no timers. [onPlay] finds the app that the user named.
+ * [onSetUpAssistant] shows how to make Jarvis the phone's assistant.
  */
 @Composable
 fun rememberControls(
@@ -56,8 +67,11 @@ fun rememberControls(
     homePresses: Int,
     onNoTimers: (seconds: Int) -> Unit,
     onPlay: (Play) -> Unit,
+    onSetUpAssistant: () -> Unit,
 ): (Control) -> Unit {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var saved by remember { mutableStateOf<Screenshot.Saved?>(null) }
     var askBrightness by remember { mutableStateOf<Level?>(null) }
 
     fun show(message: String) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
@@ -74,7 +88,47 @@ fun rememberControls(
         tell(context.getString(R.string.brightness_now, phone.brightness))
     }
 
-    LaunchedEffect(homePresses) { askBrightness = null }
+    fun takeScreenshot() {
+        scope.launch {
+            when (val screenshot = phone.saveScreenshot()) {
+                is Screenshot.Saved -> {
+                    saved = screenshot
+                    talk.say(context.getString(R.string.screenshot_saved))
+                }
+                Screenshot.NoScreen -> tell(context.getString(R.string.screenshot_no_screen))
+                Screenshot.Failed -> tell(context.getString(R.string.screenshot_failed))
+                Screenshot.NotAssistant -> {
+                    tell(context.getString(R.string.screenshot_not_assistant))
+                    onSetUpAssistant()
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(homePresses) {
+        askBrightness = null
+        saved = null
+    }
+    saved?.let { screenshot ->
+        AlertDialog(
+            onDismissRequest = { saved = null },
+            title = { Text(stringResource(R.string.screenshot_saved)) },
+            text = {
+                Image(
+                    remember(screenshot) { screenshot.picture.asImageBitmap() },
+                    stringResource(R.string.screenshot),
+                    Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                )
+            },
+            confirmButton = {
+                Button({
+                    saved = null
+                    if (!phone.sharePicture(screenshot.place)) show(context.getString(R.string.cannot_share))
+                }) { Text(stringResource(R.string.share)) }
+            },
+            dismissButton = { TextButton({ saved = null }) { Text(stringResource(R.string.close)) } },
+        )
+    }
     SpokenCard(talk, askBrightness) { talk.say(context.getString(R.string.brightness_permission)) }
     askBrightness?.let {
         AlertDialog(
@@ -122,6 +176,7 @@ fun rememberControls(
                     },
                 )
             }
+            TakeScreenshot -> takeScreenshot()
             is ShowSetting ->
                 tell(phone.openSystemPage(control.page.onPhone()), R.string.switch_it_yourself, R.string.cannot_open_settings)
         }
@@ -165,6 +220,7 @@ fun Control.label(context: Context): String = when (this) {
     )
     is Play -> if (app.isEmpty()) context.getString(R.string.suggest_play, what) else context.getString(R.string.suggest_play_in, what, app)
     Battery -> context.getString(R.string.battery)
+    TakeScreenshot -> context.getString(R.string.take_screenshot)
     is ShowSetting -> context.getString(
         when (page) {
             SettingsPage.Wifi -> R.string.wifi_settings

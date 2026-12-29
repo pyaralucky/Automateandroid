@@ -2,6 +2,7 @@ package com.automateandroid
 
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.net.Uri
 import com.automateandroid.home.app
 import com.automateandroid.phone.BatteryState
 import com.automateandroid.phone.CalendarEvent
@@ -10,6 +11,7 @@ import com.automateandroid.phone.MediaKey
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.PhoneEntry
 import com.automateandroid.phone.Reminder
+import com.automateandroid.phone.Screenshot
 import com.automateandroid.phone.SmsResult
 import com.automateandroid.phone.SystemPage
 import com.automateandroid.phone.WhatsAppResult
@@ -66,6 +68,10 @@ class FakePhone(private val contacts: List<PhoneEntry> = emptyList()) : PhoneCon
     }
     override fun play(what: String, packageName: String?) = log.add("play $what in $packageName")
     override fun battery() = BatteryState(64, charging = true)
+    var screenshot: Screenshot = Screenshot.NoScreen
+    override suspend fun saveScreenshot() = screenshot
+    override fun dropScreenshot() = Unit
+    override fun sharePicture(place: Uri) = log.add("share $place")
     override fun openSystemPage(page: SystemPage) = log.add("page $page")
     override fun navigate(place: String) = log.add("navigate $place")
     val reminders = mutableListOf<Reminder>()

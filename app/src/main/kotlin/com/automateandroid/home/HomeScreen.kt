@@ -181,7 +181,7 @@ fun HomeScreen(
     fun play(command: Play) {
         // "Play Store" and "Play Games" are apps.
         val namesake = apps.orEmpty().find { it.label.equals("play ${command.what}", ignoreCase = true) }
-        val app = if (command.app.isEmpty()) null else appsNamed(apps.orEmpty(), command.app).firstOrNull()
+        val app = if (command.app.isEmpty()) usualMusicApp(apps.orEmpty(), blocked) else appsNamed(apps.orEmpty(), command.app).firstOrNull()
         when {
             namesake != null -> openByCommand(listOf(namesake.label))
             app == null && command.app.isNotEmpty() -> tell(context.getString(R.string.no_apps_found, command.app))
@@ -199,6 +199,7 @@ fun HomeScreen(
             plans.remind(Remind(context.getString(R.string.timer_reminder), ReminderTime.Exactly(end)))
         },
         onPlay = ::play,
+        onSetUpAssistant = { showingShortcuts = true },
     )
 
     /** [options] are ways one command could have been heard, best first. [words] are the user's own. */

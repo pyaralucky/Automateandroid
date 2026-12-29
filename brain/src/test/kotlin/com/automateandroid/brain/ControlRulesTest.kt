@@ -51,6 +51,11 @@ class ControlRulesTest {
         means(ShowSetting(SettingsPage.DoNotDisturb), "turn on do not disturb", "dnd on")
     }
 
+    @Test fun screenshots() {
+        means(TakeScreenshot, "take a screenshot", "Screenshot", "Jarvis, take a screen shot please", "take a screenshot of this", "capture the screen", "take a screenshot of this page")
+        means(null, "delete the screenshot", "take a screenshot of Ravi")
+    }
+
     @Test fun `other commands are left alone`() {
         means(OpenApp("camera"), "open camera")
         means(OpenApp("settings"), "open settings")

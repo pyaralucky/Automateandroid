@@ -1,5 +1,7 @@
 package com.automateandroid.home
 
+import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.performTextInput
 import com.automateandroid.FakeClaude
 import com.automateandroid.FakePhone
 import com.automateandroid.FakeSpeech
+import com.automateandroid.phone.Screenshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -77,6 +80,23 @@ class CommandTest {
         assertEquals("still readable", 5, phone.brightness)
     }
 
+    @Test fun `a screenshot is shown and can be shared`() {
+        phone.screenshot = Screenshot.Saved(Uri.parse("content://pictures/1"), Bitmap.createBitmap(9, 20, Bitmap.Config.ARGB_8888))
+        show()
+        type("take a screenshot")
+        compose.onNodeWithText("Screenshot saved in your gallery").assertIsDisplayed()
+        compose.onNodeWithText("Share").performClick()
+        did("share content://pictures/1")
+    }
+
+    @Test fun `screenshots need Jarvis to be the assistant`() {
+        phone.screenshot = Screenshot.NotAssistant
+        show()
+        type("take a screenshot")
+        compose.onNodeWithText("Choose the assistant app").assertExists()
+        did()
+    }
+
     @Test fun `without timers in the clock app it becomes a reminder`() {
         phone.hasTimers = false
         show()
@@ -102,6 +122,14 @@ class CommandTest {
         did("play Arijit Singh in null", "play Kesariya in ${app("YouTube").packageName}")
         type("play store")
         assertEquals("open Play Store", phone.log.last())
+    }
+
+    @Test fun `music plays in Spotify unless another app is named`() {
+        phone.apps.value += app("Spotify").copy(packageName = "com.spotify.music")
+        show()
+        type("play Arijit Singh")
+        type("play Kesariya on YouTube")
+        did("play Arijit Singh in com.spotify.music", "play Kesariya in test.YouTube")
     }
 
     @Test fun `an unknown app says so`() {

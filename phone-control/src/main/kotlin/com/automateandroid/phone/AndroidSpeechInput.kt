@@ -49,6 +49,9 @@ class AndroidSpeechInput(
         }
         val recognizer = if (offline) {
             SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        } else if (AssistantService.isOn(context)) {
+            // The phone's usual one is then this app's own, which only passes speech on.
+            SpeechRecognizer.createSpeechRecognizer(context, realSpeechService(context))
         } else {
             SpeechRecognizer.createSpeechRecognizer(context)
         }
