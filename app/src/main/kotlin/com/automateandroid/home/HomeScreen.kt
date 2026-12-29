@@ -93,8 +93,6 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Date
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 private val IconSize = 52.dp
 
@@ -443,7 +441,7 @@ private fun TopButtons(
 private fun AppIcon(app: InstalledApp, phone: PhoneControl, onOpen: () -> Unit) {
     val pixels = with(LocalDensity.current) { IconSize.roundToPx() }
     val icon by produceState<ImageBitmap?>(null, app, pixels) {
-        value = withContext(Dispatchers.IO) { phone.icon(app)?.toBitmap(pixels, pixels)?.asImageBitmap() }
+        value = phone.icon(app)?.toBitmap(pixels, pixels)?.asImageBitmap()
     }
     Column(
         Modifier

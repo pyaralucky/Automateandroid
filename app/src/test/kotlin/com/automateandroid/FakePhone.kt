@@ -22,7 +22,7 @@ class FakePhone(private val contacts: List<PhoneEntry> = emptyList()) : PhoneCon
     var home = false
 
     override fun installedApps() = apps
-    override fun icon(app: InstalledApp) = ColorDrawable(Color.RED)
+    override suspend fun icon(app: InstalledApp) = ColorDrawable(Color.RED)
     override fun open(app: InstalledApp) = log.add("open ${app.label}")
     override fun openAppInfo(app: InstalledApp) = log.add("info ${app.label}")
     override fun openOwnAppInfo() = log.add("own info")
