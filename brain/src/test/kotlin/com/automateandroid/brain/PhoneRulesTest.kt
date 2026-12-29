@@ -61,4 +61,18 @@ class PhoneRulesTest {
         assertEquals(Sms("Ravi", ""), PhoneRules.understand("text Ravi, please"))
         assertEquals(WhatsApp("Ravi", ""), PhoneRules.understand("whatsapp Ravi"))
     }
+
+    @Test fun `opening apps`() {
+        for (text in listOf("open Maps", "Launch the Maps app", "Hey Jarvis, please open maps.")) {
+            assertEquals(text, "maps", (PhoneRules.understand(text) as OpenApp).name.lowercase())
+        }
+        assertEquals(OpenApp("Phone"), PhoneRules.understand("open Phone"))
+        assertNull(PhoneRules.understand("open"))
+    }
+
+    @Test fun `navigation`() {
+        for (text in listOf("navigate to MG Road, Pune", "directions to MG Road, Pune", "take me to MG Road, Pune please", "start navigation to MG Road, Pune")) {
+            assertEquals(text, Navigate("MG Road, Pune"), PhoneRules.understand(text))
+        }
+    }
 }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Jarvis</string>
-    <string name="command_hint">Search apps or type “call Ravi”</string>
+    <string name="command_hint">Search apps or type a command</string>
     <string name="clear_search">Clear</string>
     <string name="no_apps_found">No app matches “%1$s”</string>
     <string name="cannot_open">Could not open %1$s</string>
@@ -12,6 +12,17 @@
     <string name="suggest_call">Call %1$s</string>
     <string name="suggest_sms">Text %1$s</string>
     <string name="suggest_whatsapp">WhatsApp %1$s</string>
+    <string name="suggest_open">Open %1$s</string>
+    <string name="suggest_navigate">Directions to %1$s</string>
+    <string name="suggest_alarm">Set alarm</string>
+    <string name="setting_alarm">Setting an alarm for %1$s</string>
+    <string name="alarm_too_far">That is more than a day away. Set it again after that time has passed today.</string>
+    <string name="cannot_set_alarm">Could not find a clock app to set the alarm</string>
+    <string name="cannot_navigate">Could not open a maps app</string>
+    <string name="blocked_apps">Blocked apps</string>
+    <string name="blocked_apps_detail">Commands never open the ticked apps. You can still tap their icons.</string>
+    <string name="app_blocked">%1$s is on your blocked list</string>
+    <string name="app_blocked_detail">Jarvis won’t open it from a command. You can still tap its icon.</string>
     <string name="confirm_call">Call %1$s?</string>
     <string name="confirm_call_number">Call this number?</string>
     <string name="call_now">Call</string>
@@ -26,7 +37,7 @@
     <string name="cannot_call">Could not start the call</string>
     <string name="speak">Speak a command</string>
     <string name="listening">Listening…</string>
-    <string name="listening_hint">Try “call Ravi”</string>
+    <string name="listening_hint">Try “call Ravi” or “alarm at 6:30”</string>
     <string name="offline_voice_missing">Offline voice isn’t ready</string>
     <string name="offline_voice_missing_detail">Online voice may send what you say to the company that makes this phone’s speech service. If you allow it, Jarvis will use it whenever offline voice isn’t ready.</string>
     <string name="use_online_voice">Allow online voice</string>

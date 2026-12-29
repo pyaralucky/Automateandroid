@@ -60,6 +60,12 @@ interface PhoneControl {
     /** Opens the WhatsApp chat with [text] filled in, for the user to send. */
     fun openWhatsApp(number: String, text: String): WhatsAppResult
 
+    /** Sets an alarm in the phone's clock app. It rings the next time the clock shows this time. */
+    fun setAlarm(hour: Int, minute: Int): Boolean
+
+    /** Opens the maps app with directions to [place]. The user starts the trip there. */
+    fun navigate(place: String): Boolean
+
     fun isDefaultHome(): Boolean
 
     /** Opens the phone's own screen for choosing the home app. */

@@ -23,6 +23,11 @@ object PhoneRules {
         rule("""send\s+(?:an?\s+)?$SMS\s+to\s+(.+)"""),
     )
 
+    private val navigate = rule(
+        """(?:(?:navigate|(?:start\s+|get\s+|show\s+)?(?:navigation|directions)|take\s+me)\s+to|navigate)\s+(.+)""",
+    )
+    private val open = rule("""(?:open|launch|start)\s+(?:up\s+)?(?:the\s+)?(.+?)(?:\s+app)?""")
+
     /** Null when the text is not a command these rules know. */
     fun understand(text: String): Command? {
         val words = text.trim().replace(politeStart, "")
@@ -32,6 +37,10 @@ object PhoneRules {
 
         whatsApp.who(order)?.let { return WhatsApp(it, message) }
         sms.who(order)?.let { return Sms(it, message) }
+        val whole = words.replace(politeEnd, "")
+        AlarmRules.understand(whole)?.let { return it }
+        navigate.matchEntire(whole)?.let { return Navigate(it.groupValues[1].trim()) }
+        open.matchEntire(whole)?.let { return OpenApp(it.groupValues[1].trim()) }
         return if (start == null) call.matchEntire(order)?.let { Call(it.groupValues[1].trim()) } else null
     }
 

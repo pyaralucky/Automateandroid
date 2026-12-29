@@ -40,6 +40,8 @@ class FakePhone(private val contacts: List<PhoneEntry> = emptyList()) : PhoneCon
         return whatsAppResult
     }
 
+    override fun setAlarm(hour: Int, minute: Int) = log.add("alarm %d:%02d".format(hour, minute))
+    override fun navigate(place: String) = log.add("navigate $place")
     override fun isDefaultHome() = home
     override fun openHomeAppSettings() = log.add("home settings")
 }

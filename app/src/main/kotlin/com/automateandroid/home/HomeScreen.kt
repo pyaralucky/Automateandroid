@@ -1,12 +1,15 @@
 package com.automateandroid.home
 
+import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,14 +61,21 @@ import com.automateandroid.R
 import com.automateandroid.action.rememberPersonActions
 import com.automateandroid.brain.Call
 import com.automateandroid.brain.Command
+import com.automateandroid.brain.Navigate
+import com.automateandroid.brain.OpenApp
 import com.automateandroid.brain.PersonCommand
 import com.automateandroid.brain.PhoneRules
+import com.automateandroid.brain.SetAlarm
 import com.automateandroid.brain.Sms
 import com.automateandroid.brain.WhatsApp
 import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.SpeechInput
 import com.automateandroid.voice.rememberListener
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -81,6 +91,9 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, homePresses: Int) {
     var query by rememberSaveable { mutableStateOf("") }
     var isHome by remember { mutableStateOf(phone.isDefaultHome()) }
     val command = remember(query) { PhoneRules.understand(query) }
+    val blocked = remember { BlockedApps(context) }
+    var refused by remember { mutableStateOf<InstalledApp?>(null) }
+    var editingBlocked by remember { mutableStateOf(false) }
     val act = rememberPersonActions(phone, homePresses)
     val shown = remember(apps, query) { apps?.let { searchApps(it, query) } }
 
@@ -88,6 +101,8 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, homePresses: Int) {
         query = ""
         focus.clearFocus()
     }
+
+    fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
 
     fun open(app: InstalledApp) {
         if (phone.open(app)) {
@@ -97,32 +112,75 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, homePresses: Int) {
         }
     }
 
-    fun run(command: Command) {
+    /** [names] are ways the app's name could have been heard, best first. */
+    fun openByCommand(names: List<String>) {
+        val found = names.firstNotNullOfOrNull { appsNamed(apps.orEmpty(), it).ifEmpty { null } }
+        when {
+            // The search then shows the apps to pick from, or says that there are none.
+            found?.size != 1 -> query = names.first()
+            found.single() in blocked -> refused = found.single()
+            else -> open(found.single())
+        }
+    }
+
+    fun setAlarm(alarm: SetAlarm) {
+        val time = alarm.next(LocalTime.now())
+        when {
+            time == null -> toast(context.getString(R.string.alarm_too_far))
+            phone.setAlarm(time.hour, time.minute) -> {
+                val clock = DateFormat.getTimeFormat(context).format(Date.from(LocalDate.now().atTime(time).atZone(ZoneId.systemDefault()).toInstant()))
+                toast(context.getString(R.string.setting_alarm, clock))
+            }
+            else -> toast(context.getString(R.string.cannot_set_alarm))
+        }
+    }
+
+    /** [options] are ways one command could have been heard, best first. */
+    fun run(options: List<Command>) {
         clearSearch()
-        when (command) {
-            is PersonCommand -> act(listOf(command))
+        when (val best = options.first()) {
+            is PersonCommand -> act(options.filterIsInstance<PersonCommand>())
+            is OpenApp -> openByCommand(options.filterIsInstance<OpenApp>().map { it.name })
+            is SetAlarm -> setAlarm(best)
+            is Navigate -> if (!phone.navigate(best.place)) toast(context.getString(R.string.cannot_navigate))
         }
     }
 
     val listen = rememberListener(speech, homePresses, onOpenSettings = { phone.openOwnAppInfo() }) { options ->
-        val commands = options.mapNotNull { PhoneRules.understand(it) as? PersonCommand }
+        val commands = options.mapNotNull(PhoneRules::understand)
         // Anything that is not a command becomes a search, so saying an app's name finds it.
-        if (commands.isEmpty()) query = options.first() else act(commands)
+        if (commands.isEmpty()) query = options.first() else run(commands)
     }
 
     LifecycleResumeEffect(phone) {
         isHome = phone.isDefaultHome()
         onPauseOrDispose {}
     }
-    LaunchedEffect(homePresses) { if (homePresses > 0) clearSearch() }
+    LaunchedEffect(homePresses) {
+        refused = null
+        editingBlocked = false
+        if (homePresses > 0) clearSearch()
+    }
     // One effect for both: two scrolls waiting for the first layout crash the grid.
     LaunchedEffect(homePresses, query) { grid.scrollToItem(0) }
     // A home screen has nothing behind it, so back only clears the search.
     BackHandler { clearSearch() }
 
+    refused?.let { app ->
+        AppBlockedCard(
+            app,
+            onEdit = {
+                refused = null
+                editingBlocked = true
+            },
+            onClose = { refused = null },
+        )
+    }
+    if (editingBlocked) BlockedAppsCard(apps.orEmpty(), blocked, onClose = { editingBlocked = false })
+
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
-            HomeAppButton(isHome) {
+            TopButtons(isHome, onBlockedApps = { editingBlocked = true }) {
                 if (!phone.openHomeAppSettings()) {
                     Toast.makeText(context, R.string.cannot_open_settings, Toast.LENGTH_SHORT).show()
                 }
@@ -143,11 +201,11 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, homePresses: Int) {
                 keyboardActions = KeyboardActions(onGo = {
                     // An app comes first, so "WhatsApp Business" opens the app of that name.
                     val app = if (query.isBlank()) null else shown?.firstOrNull()
-                    if (app != null) open(app) else command?.let(::run)
+                    if (app != null) open(app) else command?.let { run(listOf(it)) }
                 }),
             )
             if (command != null) {
-                Button({ run(command) }, Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                Button({ run(listOf(command)) }, Modifier.fillMaxWidth().padding(top = 12.dp)) {
                     Text(command.suggestion(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             } else if (shown != null && shown.isEmpty() && query.isNotBlank()) {
@@ -189,15 +247,18 @@ private fun Command.suggestion() = when (this) {
     is Call -> stringResource(R.string.suggest_call, who)
     is Sms -> stringResource(R.string.suggest_sms, who)
     is WhatsApp -> stringResource(R.string.suggest_whatsapp, who)
+    is OpenApp -> stringResource(R.string.suggest_open, name)
+    is Navigate -> stringResource(R.string.suggest_navigate, place)
+    is SetAlarm -> stringResource(R.string.suggest_alarm)
 }
 
 @Composable
-private fun HomeAppButton(isHome: Boolean, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
-        if (isHome) {
-            TextButton(onClick) { Text(stringResource(R.string.change_home)) }
-        } else {
-            Button(onClick, Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_as_home)) }
+private fun TopButtons(isHome: Boolean, onBlockedApps: () -> Unit, onHomeApp: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        if (!isHome) Button(onHomeApp, Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_as_home)) }
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            TextButton(onBlockedApps) { Text(stringResource(R.string.blocked_apps)) }
+            if (isHome) TextButton(onHomeApp) { Text(stringResource(R.string.change_home)) }
         }
     }
 }

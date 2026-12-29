@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
 import android.os.UserManager
+import android.provider.AlarmClock
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.Settings
 import android.telephony.PhoneNumberUtils
@@ -102,6 +103,21 @@ class AndroidPhoneControl(context: Context) : PhoneControl {
         val country = listOf(telephony.simCountryIso, telephony.networkCountryIso, Locale.getDefault().country)
             .firstOrNull { !it.isNullOrEmpty() }
         return PhoneNumberUtils.formatNumberToE164(number, country?.uppercase(Locale.ROOT))
+    }
+
+    override fun setAlarm(hour: Int, minute: Int): Boolean = start(
+        Intent(AlarmClock.ACTION_SET_ALARM)
+            .putExtra(AlarmClock.EXTRA_HOUR, hour)
+            .putExtra(AlarmClock.EXTRA_MINUTES, minute)
+            .putExtra(AlarmClock.EXTRA_SKIP_UI, true),
+    )
+
+    override fun navigate(place: String): Boolean {
+        val directions = Uri.parse("https://www.google.com/maps/dir/?api=1").buildUpon()
+            .appendQueryParameter("destination", place).build()
+        return start(Intent(Intent.ACTION_VIEW, directions).setPackage("com.google.android.apps.maps")) ||
+            // Any other maps app shows the place, with its own button for directions.
+            start(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(place))))
     }
 
     override fun isDefaultHome(): Boolean =
