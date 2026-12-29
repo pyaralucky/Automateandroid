@@ -30,8 +30,8 @@ interface PhoneControl {
     /** The apps that can be opened, sorted by name. Emits again when apps are added or removed. */
     fun installedApps(): Flow<List<InstalledApp>>
 
-    /** Null if the app has just been removed. Slow, so call it off the main thread. */
-    fun icon(app: InstalledApp): Drawable?
+    /** Null if the app has just been removed. */
+    suspend fun icon(app: InstalledApp): Drawable?
 
     /** False if the app could not be opened, for example because it was just removed. */
     fun open(app: InstalledApp): Boolean

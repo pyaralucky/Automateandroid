@@ -25,8 +25,6 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toBitmap
 import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.PhoneControl
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 private class Glyph(val image: ImageBitmap, val oneColor: Boolean)
 
@@ -35,7 +33,7 @@ private class Glyph(val image: ImageBitmap, val oneColor: Boolean)
 fun AppGlyph(app: InstalledApp, phone: PhoneControl, size: Dp) {
     val pixels = with(LocalDensity.current) { size.roundToPx() }
     val glyph by produceState<Glyph?>(null, app, pixels) {
-        value = withContext(Dispatchers.IO) { phone.icon(app)?.glyph(pixels) }
+        value = phone.icon(app)?.glyph(pixels)
     }
     Box(Modifier.size(size), Alignment.Center) {
         glyph?.let {

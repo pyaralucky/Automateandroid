@@ -59,7 +59,7 @@ class AndroidPhoneControl(context: Context) : PhoneControl {
         awaitClose { launcherApps.unregisterCallback(callback) }
     }.conflate().map { loadApps() }.flowOn(Dispatchers.IO)
 
-    override fun icon(app: InstalledApp): Drawable? = find(app)?.getBadgedIcon(0)
+    override suspend fun icon(app: InstalledApp): Drawable? = withContext(Dispatchers.IO) { find(app)?.getBadgedIcon(0) }
 
     override fun open(app: InstalledApp): Boolean = withProfile(app) { user ->
         launcherApps.startMainActivity(app.component, user, null, null)
