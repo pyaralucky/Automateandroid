@@ -14,10 +14,13 @@ import androidx.compose.runtime.setValue
 import com.automateandroid.look.JarvisTheme
 import com.automateandroid.claude.StoredClaudeSettings
 import com.automateandroid.phone.AndroidPhoneControl
+import com.automateandroid.phone.AndroidSpeaker
 import com.automateandroid.phone.AndroidSpeechInput
 
 class HomeActivity : ComponentActivity() {
     private val phone by lazy { AndroidPhoneControl(this) }
+
+    private val speaker by lazy { AndroidSpeaker(this) }
 
     /** Goes up each time the home button is pressed while this screen is already open. */
     private var homePresses by mutableIntStateOf(0)
@@ -34,7 +37,7 @@ class HomeActivity : ComponentActivity() {
         // Not again when the phone only rebuilds the screen, for example after turning it.
         if (savedInstanceState == null && intent.asksToListen()) listenRequests++
         setContent {
-            JarvisTheme { HomeScreen(phone, speech, claude, homePresses, listenRequests) }
+            JarvisTheme { HomeScreen(phone, speech, claude, homePresses, listenRequests, speaker) }
         }
     }
 
@@ -42,6 +45,11 @@ class HomeActivity : ComponentActivity() {
         super.onResume()
         // Opening the reminder, or unlocking the phone onto this screen, is answer enough.
         phone.silenceReminder()
+    }
+
+    override fun onDestroy() {
+        speaker.close()
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -23,11 +23,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.automateandroid.R
 import com.automateandroid.phone.Reminder
+import com.automateandroid.voice.AnswerLine
+import com.automateandroid.voice.Talk
 import java.time.LocalDateTime
 
 @Composable
 internal fun PlanCards(
     card: PlanCard?,
+    talk: Talk,
     onTime: (what: String, time: LocalDateTime) -> Unit,
     onAskClaude: (() -> Unit)?,
     onDelete: (Reminder) -> Unit,
@@ -45,6 +48,7 @@ internal fun PlanCards(
             action = { if (onAskClaude != null) TextButton(onAskClaude) { Text(stringResource(R.string.ask_claude)) } },
         ) {
             Text(card.what, style = MaterialTheme.typography.titleMedium)
+            AnswerLine(talk, R.string.say_when)
             Text(stringResource(R.string.remind_when_detail))
             val now = LocalDateTime.now()
             listOf(
@@ -81,26 +85,15 @@ internal fun PlanCards(
             }
         }
         is PlanCard.Day -> Card(context.day(card.date), onClose) {
-            val events = card.events.orEmpty()
-            val allDay = events.filter { it.start == null }.map { it.title to it.place }
-            allDay.forEach { (title, place) -> Item(stringResource(R.string.all_day), title.orNoTitle(), place = place) }
-            val timed = events.mapNotNull { event -> event.start?.let { Triple(it, event.title.orNoTitle(), event.place) } } +
-                card.reminders.map { Triple(it.time, stringResource(R.string.reminder_item, it.text), "") }
-            timed.sortedBy { it.first }.forEach { (time, title, place) ->
-                // An event from the day before can still be going on.
-                val start = if (time.local().toLocalDate() == card.date) context.clock(time) else context.dayAndTime(time.local())
-                Item(start, title, place = place)
-            }
+            val items = card.items(context)
+            items.forEach { Item(it.time, it.title, place = it.place) }
             when {
                 card.events == null -> Text(stringResource(R.string.calendar_not_allowed))
-                allDay.isEmpty() && timed.isEmpty() -> Text(stringResource(R.string.nothing_planned))
+                items.isEmpty() -> Text(stringResource(R.string.nothing_planned))
             }
         }
     }
 }
-
-@Composable
-private fun String.orNoTitle() = ifBlank { stringResource(R.string.no_title) }
 
 @Composable
 private fun Item(time: String, title: String, modifier: Modifier = Modifier, place: String = "") = Column(modifier) {

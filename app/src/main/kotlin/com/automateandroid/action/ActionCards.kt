@@ -1,6 +1,7 @@
 package com.automateandroid.action
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,16 +35,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.automateandroid.R
 import com.automateandroid.brain.PersonCommand
+import com.automateandroid.look.AnswerRing
 import com.automateandroid.look.Go
 import com.automateandroid.look.OnGo
 import com.automateandroid.look.RingScreen
 import com.automateandroid.look.RingWords
-import com.automateandroid.look.StillRing
 import com.automateandroid.look.WideButton
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.PhoneEntry
 import com.automateandroid.phone.SmsResult
 import com.automateandroid.phone.WhatsAppResult
+import com.automateandroid.voice.AnswerLine
+import com.automateandroid.voice.SpokenCard
+import com.automateandroid.voice.Talk
 import kotlinx.coroutines.launch
 
 private data class AgreedSms(val entry: PhoneEntry, val text: String)
@@ -56,6 +60,7 @@ private data class AgreedSms(val entry: PhoneEntry, val text: String)
 @Composable
 fun rememberPersonActions(
     phone: PhoneControl,
+    talk: Talk,
     homePresses: Int,
     onAskClaude: (() -> Unit)?,
 ): (options: List<PersonCommand>) -> Unit {
@@ -68,7 +73,10 @@ fun rememberPersonActions(
 
     fun allowed(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
-    fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+    fun toast(message: String) {
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        talk.say(message)
+    }
 
     fun call(number: String) {
         if (!phone.call(number)) toast(context.getString(R.string.cannot_call))
@@ -102,27 +110,72 @@ fun rememberPersonActions(
 
     LaunchedEffect(homePresses) { flow.close() }
 
+    /** Only after the user has tapped Call or said yes. */
+    fun agreedCall(entry: PhoneEntry) {
+        flow.close()
+        if (allowed(Manifest.permission.CALL_PHONE)) {
+            call(entry.number)
+        } else {
+            agreedNumber = entry.number
+            askPhone.launch(Manifest.permission.CALL_PHONE)
+        }
+    }
+
+    /** Only after the user has tapped Send or said yes. */
+    fun agreedSend(entry: PhoneEntry, text: String) {
+        flow.close()
+        if (allowed(Manifest.permission.SEND_SMS)) {
+            send(AgreedSms(entry, text))
+        } else {
+            agreedSms = AgreedSms(entry, text)
+            askSms.launch(Manifest.permission.SEND_SMS)
+        }
+    }
+
+    fun refuse() {
+        flow.close()
+        talk.say(context.getString(R.string.cancelled))
+    }
+
+    SpokenCard(talk, flow.card) { card ->
+        when (card) {
+            is ActionCard.Choose -> when (val picked = talk.askWhich(context, card, flow::close)) {
+                null -> Unit
+                Picked.Nobody -> refuse()
+                is Picked.Entry -> flow.choose(card.command, picked.entry)
+            }
+            is ActionCard.ConfirmCall -> when (talk.askYesOrNo(context, card.title(context), flow::close)) {
+                true -> agreedCall(card.entry)
+                false -> refuse()
+                null -> Unit
+            }
+            is ActionCard.ConfirmSms -> if (card.text.isNotBlank()) {
+                val question = context.getString(R.string.ask_send_sms, card.entry.nameOrNumber(), card.text)
+                when (talk.askYesOrNo(context, question, flow::close)) {
+                    true -> agreedSend(card.entry, card.text)
+                    false -> refuse()
+                    null -> Unit
+                }
+            }
+            is ActionCard.NobodyFound -> talk.say(context.getString(R.string.nobody_found, card.who))
+            is ActionCard.WhatsAppProblem -> talk.say(
+                context.getString(
+                    if (card.problem == WhatsAppResult.NumberNotComplete) R.string.number_not_complete else R.string.whatsapp_missing,
+                ),
+            )
+            is ActionCard.SmsNotAllowed -> talk.say(context.getString(R.string.sms_not_allowed))
+            is ActionCard.SmsFailed -> talk.say(context.getString(R.string.sms_failed))
+            ActionCard.NoMessagesApp -> talk.say(context.getString(R.string.cannot_open_messages))
+            ActionCard.ContactsNeeded -> talk.say(context.getString(R.string.contacts_needed))
+        }
+    }
+
     ActionCards(
         card = flow.card,
+        talk = talk,
         onChoose = flow::choose,
-        onCall = { entry ->
-            flow.close()
-            if (allowed(Manifest.permission.CALL_PHONE)) {
-                call(entry.number)
-            } else {
-                agreedNumber = entry.number
-                askPhone.launch(Manifest.permission.CALL_PHONE)
-            }
-        },
-        onSendSms = { entry, text ->
-            flow.close()
-            if (allowed(Manifest.permission.SEND_SMS)) {
-                send(AgreedSms(entry, text))
-            } else {
-                agreedSms = AgreedSms(entry, text)
-                askSms.launch(Manifest.permission.SEND_SMS)
-            }
-        },
+        onCall = ::agreedCall,
+        onSendSms = ::agreedSend,
         onUseMessagesApp = { entry, text ->
             flow.close()
             if (!phone.openSms(entry.number, text)) toast(context.getString(R.string.cannot_open_messages))
@@ -153,6 +206,7 @@ fun rememberPersonActions(
 @Composable
 private fun ActionCards(
     card: ActionCard?,
+    talk: Talk,
     onChoose: (PersonCommand, PhoneEntry) -> Unit,
     onCall: (PhoneEntry) -> Unit,
     onSendSms: (PhoneEntry, String) -> Unit,
@@ -167,13 +221,16 @@ private fun ActionCards(
             stringResource(if (card.guesses) R.string.did_you_mean else R.string.which_one, card.command.who),
             onClose,
         ) {
-            LazyColumn {
-                items(card.entries) { entry ->
-                    Column(
-                        Modifier.fillMaxWidth().clickable { onChoose(card.command, entry) }.padding(vertical = 12.dp),
-                    ) {
-                        Text(entry.name, style = MaterialTheme.typography.titleMedium)
-                        Text(entry.numberAndLabel())
+            Column {
+                AnswerLine(talk, R.string.say_which)
+                LazyColumn {
+                    items(card.entries) { entry ->
+                        Column(
+                            Modifier.fillMaxWidth().clickable { onChoose(card.command, entry) }.padding(vertical = 12.dp),
+                        ) {
+                            Text(entry.name, style = MaterialTheme.typography.titleMedium)
+                            Text(entry.numberAndLabel())
+                        }
                     }
                 }
             }
@@ -183,13 +240,9 @@ private fun ActionCards(
             titleColor = Go,
             onClose = onClose,
             ring = { size ->
-                StillRing(size, Go) {
+                AnswerRing(size, Go, talk.listening?.ready == true, { talk.loudness }) {
                     RingWords(
-                        if (card.entry.name.isEmpty()) {
-                            stringResource(R.string.confirm_call_number)
-                        } else {
-                            stringResource(R.string.confirm_call, card.entry.name)
-                        },
+                        card.title(LocalContext.current),
                         size,
                     )
                     Text(
@@ -200,7 +253,7 @@ private fun ActionCards(
                     )
                 }
             },
-            details = {},
+            details = { AnswerLine(talk, R.string.say_yes_or_no) },
             buttons = {
                 WideButton(stringResource(R.string.call_now), { onCall(card.entry) }, Go, OnGo) {
                     Icon(painterResource(R.drawable.ic_call), contentDescription = null, Modifier.padding(end = 10.dp).size(22.dp))
@@ -208,7 +261,7 @@ private fun ActionCards(
                 WideButton(stringResource(R.string.cancel), onClose)
             },
         )
-        is ActionCard.ConfirmSms -> ConfirmSms(card, onSendSms, onClose)
+        is ActionCard.ConfirmSms -> ConfirmSms(card, talk, onSendSms, onClose)
         is ActionCard.SmsNotAllowed -> Card(
             title = stringResource(R.string.sms_not_allowed),
             onClose = onClose,
@@ -245,7 +298,7 @@ private fun ActionCards(
 
 /** The message can be corrected or written here, so its words never have to be part of the command. */
 @Composable
-private fun ConfirmSms(card: ActionCard.ConfirmSms, onSend: (PhoneEntry, String) -> Unit, onClose: () -> Unit) {
+private fun ConfirmSms(card: ActionCard.ConfirmSms, talk: Talk, onSend: (PhoneEntry, String) -> Unit, onClose: () -> Unit) {
     var text by remember(card) { mutableStateOf(card.text) }
     Card(
         title = stringResource(R.string.confirm_sms, card.entry.nameOrNumber()),
@@ -265,6 +318,7 @@ private fun ConfirmSms(card: ActionCard.ConfirmSms, onSend: (PhoneEntry, String)
                 label = { Text(stringResource(R.string.message)) },
                 maxLines = 8,
             )
+            AnswerLine(talk, R.string.say_yes_or_no)
         }
     }
 }
@@ -291,6 +345,9 @@ private fun Card(
     },
 )
 
-private fun PhoneEntry.nameOrNumber() = name.ifEmpty { number }
+private fun ActionCard.ConfirmCall.title(context: Context) =
+    if (entry.name.isEmpty()) context.getString(R.string.confirm_call_number) else context.getString(R.string.confirm_call, entry.name)
+
+internal fun PhoneEntry.nameOrNumber() = name.ifEmpty { number }
 
 private fun PhoneEntry.numberAndLabel() = if (label.isEmpty()) number else "$number · $label"

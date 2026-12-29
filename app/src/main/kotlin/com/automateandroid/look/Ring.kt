@@ -54,8 +54,13 @@ fun ClockRing(size: Dp, minute: Int, modifier: Modifier = Modifier, content: @Co
 
 /** The ticks grow with [loudness], from 0 to 1, and always move a little to show that it listens. */
 @Composable
-fun VoiceRing(size: Dp, loudness: () -> Float, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val color = MaterialTheme.colorScheme.primary
+fun VoiceRing(
+    size: Dp,
+    loudness: () -> Float,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
+    content: @Composable () -> Unit,
+) {
     val loud by animateFloatAsState(loudness().coerceIn(0f, 1f), tween(90), label = "loudness")
     val turn by rememberInfiniteTransition(label = "listening").animateFloat(
         0f,
@@ -77,10 +82,15 @@ fun VoiceRing(size: Dp, loudness: () -> Float, modifier: Modifier = Modifier, co
     )
 }
 
-/** A closed, still ring: everything is ready and waits for a yes. */
+/** A closed ring that waits for a yes. It is still for a tap, and moves while the answer can be spoken. */
 @Composable
-fun StillRing(size: Dp, color: Color, modifier: Modifier = Modifier, content: @Composable () -> Unit) =
-    Ring(size, { color }, { SHORT_TICK }, modifier, content)
+fun AnswerRing(size: Dp, color: Color, listening: Boolean, loudness: () -> Float, content: @Composable () -> Unit) {
+    if (listening) {
+        VoiceRing(size, loudness, color = color, content = content)
+    } else {
+        Ring(size, { color }, { SHORT_TICK }, Modifier, content)
+    }
+}
 
 @Composable
 private fun Ring(

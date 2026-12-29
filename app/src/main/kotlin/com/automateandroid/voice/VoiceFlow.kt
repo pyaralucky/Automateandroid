@@ -25,6 +25,9 @@ enum class VoiceLanguage(private val tag: String?) {
 interface VoiceSettings {
     var online: OnlineVoice
     var language: VoiceLanguage
+
+    /** After a spoken command, questions and results are read aloud and can be answered by voice. */
+    var speakReplies: Boolean
 }
 
 /** Why it is listening again, or in another way than the user chose. */
@@ -41,41 +44,104 @@ sealed interface VoiceCard {
     data object MicrophoneNeeded : VoiceCard
 }
 
+/** One way to listen: on the phone or over the internet, in one language. */
+data class Way(val offline: Boolean, val language: String)
+
+sealed interface Outcome {
+    /** The sentence, then other ways it could have been heard. */
+    data class Heard(val options: List<String>) : Outcome
+
+    /** Nothing was heard, and [card] says why. */
+    data class Nothing(val card: VoiceCard) : Outcome
+}
+
 /** Listens for one sentence. It goes online only once the user has agreed. */
+class Ear(private val speech: SpeechInput, private val settings: VoiceSettings) {
+    /** How loud the user is, from 0 to 1. */
+    var loudness by mutableFloatStateOf(0f)
+        private set
+
+    fun ways(): List<Way> {
+        val online = onlineOnly().filter { speech.onlineAvailable }
+        // The chosen language may not be on the phone, but the phone's own language often is.
+        val offline = listOf(settings.language.tag(), VoiceLanguage.Phone.tag()).distinct().map { Way(offline = true, it) }
+            .filter { speech.offlineAvailable }
+        return when (settings.online) {
+            OnlineVoice.Never -> offline
+            OnlineVoice.IfNeeded -> offline + online
+            OnlineVoice.First -> online + offline
+        }
+    }
+
+    fun onlineOnly() = listOf(Way(offline = false, settings.language.tag()))
+
+    /** Tries each of [ways] until one can listen. Silence gets one more chance by itself. */
+    suspend fun listen(ways: List<Way>, onChange: (VoiceCard.Listening) -> Unit): Outcome {
+        var firstProblem: SpeechProblem? = null
+        var notice: Notice? = null
+        for ((index, way) in ways.withIndex()) {
+            var result = hear(way, notice, onChange)
+            if (result == SpeechEvent.Failed(SpeechProblem.NothingHeard)) result = hear(way, Notice.SayAgain, onChange)
+            if (result is SpeechEvent.Heard) return Outcome.Heard(result.options)
+            val problem = (result as SpeechEvent.Failed).problem
+            if (firstProblem == null) firstProblem = problem
+            val anotherWayMayWork = if (way.offline) problem == SpeechProblem.OfflineNotReady else problem != SpeechProblem.NothingHeard
+            if (!anotherWayMayWork) return Outcome.Nothing(VoiceCard.Problem(problem))
+            notice = when {
+                !way.offline && problem == SpeechProblem.NoConnection -> Notice.NoInternet
+                way.offline && ways.getOrNull(index + 1)?.offline == true -> Notice.OtherLanguage
+                else -> null
+            }
+        }
+        return Outcome.Nothing(
+            when {
+                firstProblem != null && firstProblem != SpeechProblem.OfflineNotReady -> VoiceCard.Problem(firstProblem)
+                !speech.onlineAvailable && !speech.canDownloadOffline -> VoiceCard.Problem(SpeechProblem.Unavailable)
+                else -> VoiceCard.AskOnline(speech.onlineAvailable, speech.canDownloadOffline)
+            },
+        )
+    }
+
+    /** Listens once. The result is always Heard or Failed. */
+    private suspend fun hear(way: Way, notice: Notice?, onChange: (VoiceCard.Listening) -> Unit): SpeechEvent {
+        var now = VoiceCard.Listening(notice = notice)
+        var result: SpeechEvent = SpeechEvent.Failed(SpeechProblem.NothingHeard)
+        onChange(now)
+        loudness = 0f
+        speech.listen(way.offline, way.language).collect { event ->
+            when (event) {
+                SpeechEvent.Ready -> now = now.copy(ready = true)
+                is SpeechEvent.Level -> loudness = event.loudness
+                is SpeechEvent.Partial -> now = now.copy(heard = event.text, ready = true)
+                is SpeechEvent.Heard, is SpeechEvent.Failed -> result = event
+            }
+            onChange(now)
+        }
+        // Some services show the words while listening, then end by saying that they heard nothing.
+        val nothing = result == SpeechEvent.Failed(SpeechProblem.NothingHeard)
+        return if (nothing && now.heard.isNotBlank()) SpeechEvent.Heard(listOf(now.heard)) else result
+    }
+}
+
+/** Listens for a command and shows how it goes. */
 class VoiceFlow(
     private val speech: SpeechInput,
     private val settings: VoiceSettings,
     private val scope: CoroutineScope,
     private val onHeard: (options: List<String>) -> Unit,
 ) {
-    private data class Way(val offline: Boolean, val language: String)
+    private val ear = Ear(speech, settings)
+    private var listening: Job? = null
 
     var card by mutableStateOf<VoiceCard?>(null)
         private set
+    val loudness get() = ear.loudness
 
-    /** How loud the user is, from 0 to 1. */
-    var loudness by mutableFloatStateOf(0f)
-        private set
-    private var listening: Job? = null
-
-    fun start() {
-        val language = settings.language.tag()
-        val online = listOf(Way(offline = false, language)).filter { speech.onlineAvailable }
-        // The chosen language may not be on the phone, but the phone's own language often is.
-        val offline = listOf(language, VoiceLanguage.Phone.tag()).distinct().map { Way(offline = true, it) }
-            .filter { speech.offlineAvailable }
-        listen(
-            when (settings.online) {
-                OnlineVoice.Never -> offline
-                OnlineVoice.IfNeeded -> offline + online
-                OnlineVoice.First -> online + offline
-            },
-        )
-    }
+    fun start() = listen(ear.ways())
 
     fun allowOnline() {
         settings.online = OnlineVoice.IfNeeded
-        listen(listOf(Way(offline = false, settings.language.tag())))
+        listen(ear.onlineOnly())
     }
 
     fun downloadOffline() {
@@ -97,58 +163,16 @@ class VoiceFlow(
         if (card is VoiceCard.Listening) close()
     }
 
-    /** Tries each of [ways] until one can listen. Silence gets one more chance by itself. */
     private fun listen(ways: List<Way>) {
         listening?.cancel()
         listening = scope.launch {
-            var firstProblem: SpeechProblem? = null
-            var notice: Notice? = null
-            for ((index, way) in ways.withIndex()) {
-                var result = hear(way, notice)
-                if (result == SpeechEvent.Failed(SpeechProblem.NothingHeard)) result = hear(way, Notice.SayAgain)
-                if (result is SpeechEvent.Heard) {
+            when (val outcome = ear.listen(ways) { card = it }) {
+                is Outcome.Heard -> {
                     card = null
-                    onHeard(result.options)
-                    return@launch
+                    onHeard(outcome.options)
                 }
-                val problem = (result as SpeechEvent.Failed).problem
-                if (firstProblem == null) firstProblem = problem
-                val anotherWayMayWork = if (way.offline) problem == SpeechProblem.OfflineNotReady else problem != SpeechProblem.NothingHeard
-                if (!anotherWayMayWork) {
-                    card = VoiceCard.Problem(problem)
-                    return@launch
-                }
-                notice = when {
-                    !way.offline && problem == SpeechProblem.NoConnection -> Notice.NoInternet
-                    way.offline && ways.getOrNull(index + 1)?.offline == true -> Notice.OtherLanguage
-                    else -> null
-                }
-            }
-            card = when {
-                firstProblem != null && firstProblem != SpeechProblem.OfflineNotReady -> VoiceCard.Problem(firstProblem)
-                !speech.onlineAvailable && !speech.canDownloadOffline -> VoiceCard.Problem(SpeechProblem.Unavailable)
-                else -> VoiceCard.AskOnline(speech.onlineAvailable, speech.canDownloadOffline)
+                is Outcome.Nothing -> card = outcome.card
             }
         }
-    }
-
-    /** Listens once. The result is always Heard or Failed. */
-    private suspend fun hear(way: Way, notice: Notice?): SpeechEvent {
-        var now = VoiceCard.Listening(notice = notice)
-        var result: SpeechEvent = SpeechEvent.Failed(SpeechProblem.NothingHeard)
-        card = now
-        loudness = 0f
-        speech.listen(way.offline, way.language).collect { event ->
-            when (event) {
-                SpeechEvent.Ready -> now = now.copy(ready = true)
-                is SpeechEvent.Level -> loudness = event.loudness
-                is SpeechEvent.Partial -> now = now.copy(heard = event.text, ready = true)
-                is SpeechEvent.Heard, is SpeechEvent.Failed -> result = event
-            }
-            card = now
-        }
-        // Some services show the words while listening, then end by saying that they heard nothing.
-        val nothing = result == SpeechEvent.Failed(SpeechProblem.NothingHeard)
-        return if (nothing && now.heard.isNotBlank()) SpeechEvent.Heard(listOf(now.heard)) else result
     }
 }

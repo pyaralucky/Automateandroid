@@ -64,7 +64,7 @@ internal object ReminderRules {
         (link.matchAt(text, 0)?.let { text.substring(it.range.last + 1) } ?: text).trim().trimEnd(',')
 
     /** Null unless all of [text] says when. */
-    private fun time(text: String): ReminderTime? {
+    fun time(text: String): ReminderTime? {
         val whole = text.trim().trimEnd(',')
         wait.matchEntire(whole)?.let { found ->
             val (amount, unit) = found.destructured

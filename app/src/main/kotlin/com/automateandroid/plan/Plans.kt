@@ -18,10 +18,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.automateandroid.R
 import com.automateandroid.brain.Agenda
+import com.automateandroid.brain.Answers
 import com.automateandroid.brain.Remind
+import com.automateandroid.brain.ReminderTime
 import com.automateandroid.phone.CalendarEvent
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.Reminder
+import com.automateandroid.voice.SpokenCard
+import com.automateandroid.voice.Talk
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -47,7 +51,13 @@ class Plans(val remind: (Remind) -> Unit, val show: (Agenda) -> Unit, val showRe
 
 /** Shows the cards for reminders and the day's plans. [homePresses] going up closes any card. */
 @Composable
-fun rememberPlans(phone: PhoneControl, homePresses: Int, onAskClaude: (() -> Unit)?, onChanged: () -> Unit = {}): Plans {
+fun rememberPlans(
+    phone: PhoneControl,
+    talk: Talk,
+    homePresses: Int,
+    onAskClaude: (() -> Unit)?,
+    onChanged: () -> Unit = {},
+): Plans {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var card by remember { mutableStateOf<PlanCard?>(null) }
@@ -57,10 +67,15 @@ fun rememberPlans(phone: PhoneControl, homePresses: Int, onAskClaude: (() -> Uni
         if (!granted) card = PlanCard.NotificationsOff
     }
 
+    fun tell(message: String) {
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        talk.say(message)
+    }
+
     fun save(what: String, time: LocalDateTime) {
         phone.addReminder(what, time.millis())
         onChanged()
-        Toast.makeText(context, context.getString(R.string.reminder_set, context.dayAndTime(time), what), Toast.LENGTH_LONG).show()
+        tell(context.getString(R.string.reminder_set, context.dayAndTime(time), what))
         when {
             phone.canShowReminders() -> Unit
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -78,7 +93,7 @@ fun rememberPlans(phone: PhoneControl, homePresses: Int, onAskClaude: (() -> Uni
         }
         val time = at.next(LocalDateTime.now())
         if (time == null) {
-            Toast.makeText(context, R.string.reminder_passed, Toast.LENGTH_LONG).show()
+            tell(context.getString(R.string.reminder_passed))
         } else {
             save(command.what, time)
         }
@@ -113,8 +128,27 @@ fun rememberPlans(phone: PhoneControl, homePresses: Int, onAskClaude: (() -> Uni
 
     LaunchedEffect(homePresses) { card = null }
 
+    SpokenCard(talk, card) { now ->
+        when (now) {
+            is PlanCard.AskWhen -> {
+                val question = context.getString(R.string.remind_when)
+                val at = talk.ask(question, context.getString(R.string.ask_when_again), onLeave = { card = null }) { options ->
+                    if (Answers.yesOrNo(options) == false) WhenAnswer(null) else Answers.time(options)?.let(::WhenAnswer)
+                }
+                if (at != null) {
+                    card = null
+                    if (at.time == null) talk.say(context.getString(R.string.cancelled)) else remind(Remind(now.what, at.time))
+                }
+            }
+            is PlanCard.Day -> talk.say(context.spoken(now))
+            PlanCard.NotificationsOff -> talk.say(context.getString(R.string.notifications_off))
+            is PlanCard.Reminders -> Unit
+        }
+    }
+
     PlanCards(
         card,
+        talk,
         onTime = { what, time ->
             card = null
             save(what, time)
@@ -141,6 +175,38 @@ fun rememberPlans(phone: PhoneControl, homePresses: Int, onAskClaude: (() -> Uni
         onClose = { card = null },
     )
     return Plans(::remind, ::show, ::showReminders)
+}
+
+/** [time] is null when the user no longer wants the reminder. */
+private data class WhenAnswer(val time: ReminderTime?)
+
+private const val MOST_READ_OUT = 5
+
+private fun Context.spoken(day: PlanCard.Day): String {
+    val items = day.items(this).map { (time, title) -> "$time, $title." }
+    val plans = when {
+        items.isNotEmpty() -> items.take(MOST_READ_OUT).joinToString(" ")
+        day.events == null -> ""
+        else -> getString(R.string.nothing_planned)
+    }
+    val more = (items.size - MOST_READ_OUT).takeIf { it > 0 }?.let { getString(R.string.spoken_more, it) }
+    val noCalendar = if (day.events == null) getString(R.string.spoken_no_calendar) else null
+    return getString(R.string.spoken_day, day(day.date), listOfNotNull(plans.ifEmpty { null }, more, noCalendar).joinToString(" "))
+}
+
+internal data class PlanItem(val time: String, val title: String, val place: String)
+
+/** All-day events first, then events and reminders by time. */
+internal fun PlanCard.Day.items(context: Context): List<PlanItem> {
+    fun title(event: CalendarEvent) = event.title.ifBlank { context.getString(R.string.no_title) }
+    val allDay = events.orEmpty().filter { it.start == null }.map { PlanItem(context.getString(R.string.all_day), title(it), it.place) }
+    val timed = events.orEmpty().mapNotNull { event -> event.start?.let { Triple(it, title(event), event.place) } } +
+        reminders.map { Triple(it.time, context.getString(R.string.reminder_item, it.text), "") }
+    return allDay + timed.sortedBy { it.first }.map { (time, title, place) ->
+        // An event from the day before can still be going on.
+        val start = if (time.local().toLocalDate() == date) context.clock(time) else context.dayAndTime(time.local())
+        PlanItem(start, title, place)
+    }
 }
 
 internal fun LocalDateTime.millis() = atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()

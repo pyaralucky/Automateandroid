@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -40,22 +41,35 @@ import com.automateandroid.R
 import com.automateandroid.brain.BrainProblem
 import com.automateandroid.brain.ClaudeModel
 import com.automateandroid.brain.Command
+import com.automateandroid.voice.SpokenCard
+import com.automateandroid.voice.Talk
 import kotlinx.coroutines.launch
 
 /** Shows the cards for asking Claude and returns the function that sends it one command. */
 @Composable
 fun rememberClaude(
     settings: ClaudeSettings,
+    talk: Talk,
     homePresses: Int,
     onOpenSettings: () -> Unit,
     onCommand: (Command) -> Unit,
 ): (words: String) -> Unit {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val latestOnCommand by rememberUpdatedState(onCommand)
     val latestOnOpenSettings by rememberUpdatedState(onOpenSettings)
     val flow = remember(settings) { ClaudeFlow(settings, scope, { latestOnOpenSettings() }) { latestOnCommand(it) } }
 
     LaunchedEffect(homePresses) { if (homePresses > 0) flow.close() }
+
+    SpokenCard(talk, flow.card) { card ->
+        when (card) {
+            ClaudeCard.Thinking -> Unit
+            ClaudeCard.Sensitive -> talk.say(context.getString(R.string.stopped_sensitive))
+            is ClaudeCard.NotUnderstood -> talk.say(card.reason.ifEmpty { context.getString(R.string.not_understood) })
+            is ClaudeCard.Failed -> talk.say(context.getString(card.problem.title()))
+        }
+    }
 
     when (val card = flow.card) {
         null -> Unit

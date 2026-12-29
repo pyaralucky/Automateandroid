@@ -42,6 +42,10 @@ class StoredVoiceSettings(context: Context) : VoiceSettings {
     override var language: VoiceLanguage
         get() = VoiceLanguage.entries.find { it.name == store.getString("language", null) } ?: VoiceLanguage.IndianEnglish
         set(value) = store.edit { putString("language", value.name) }
+
+    override var speakReplies: Boolean
+        get() = store.getBoolean("speak_replies", true)
+        set(value) = store.edit { putBoolean("speak_replies", value) }
 }
 
 /**
