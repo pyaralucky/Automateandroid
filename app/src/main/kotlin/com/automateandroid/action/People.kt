@@ -40,6 +40,9 @@ private val sameRelation = listOf(
 /** "wife" for "my wife". */
 internal fun String.withoutMy() = replace(my, "")
 
+/** Other words copied along with the list, such as "Remember these numbers for me". */
+private fun String.isSentence() = none(Char::isDigit) && split(' ').count { it.isNotEmpty() } > 4
+
 /** One line such as "My Wife - 98765 43210", with the number first or last. Null if a part is missing. */
 internal fun personIn(line: String): PhoneEntry? {
     val text = line.replace('\u00a0', ' ')
@@ -72,7 +75,7 @@ class People(context: Context) {
 
     /** Saves the list, or saves nothing and returns the lines that have no name or no number. */
     fun save(list: String): List<String> {
-        val lines = list.lines().map(String::trim).filter(String::isNotEmpty)
+        val lines = list.lines().map(String::trim).filter { it.isNotEmpty() && !it.isSentence() }
         val unclear = lines.filter { personIn(it) == null }
         if (unclear.isEmpty()) {
             text = lines.joinToString("\n")

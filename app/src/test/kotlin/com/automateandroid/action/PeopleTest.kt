@@ -23,12 +23,13 @@ class PeopleTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
 
     // The same shape as a list copied from a chat, with uneven spaces.
-    private val pasted = "9000000001 - My Wife\n9000000002 -  My Mother\n\n9000000003 - My Sister\n9000000004 -My Father\n"
+    private val pasted = "9000000001 - My Wife\n9000000002 -  My Mother\n\n9000000003 - My Sister\n9000000004 -My Father\n\nRemember these numbers for me please"
 
     private fun number(who: String) = People(app).find(who).map { it.number }
 
     @Test fun `a pasted list is kept and everyone in it is found`() {
         assertEquals(emptyList<String>(), People(app).save(pasted))
+        assertEquals(4, People(app).text.lines().size)
         assertEquals(listOf("9000000001"), number("my wife"))
         assertEquals(listOf("9000000002"), number("Mother"))
         assertEquals(listOf("9000000002"), number("my mom"))
