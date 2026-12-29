@@ -17,6 +17,7 @@ import com.automateandroid.phone.Screenshot
 import com.automateandroid.phone.SmsResult
 import com.automateandroid.phone.SystemPage
 import com.automateandroid.phone.WhatsAppResult
+import com.automateandroid.phone.Whereabouts
 import com.automateandroid.phone.matchContacts
 import com.automateandroid.phone.similarContacts
 import java.time.LocalDate
@@ -69,6 +70,10 @@ class FakePhone(private val contacts: List<PhoneEntry> = emptyList()) : PhoneCon
         log.add("music $key")
     }
     override fun play(what: String, packageName: String?) = log.add("play $what in $packageName")
+    override fun openMusicLink(link: String) = log.add("link $link")
+    override fun dial(number: String) = log.add("dial $number")
+    var place: Whereabouts? = null
+    override suspend fun whereabouts() = place
     override fun battery() = BatteryState(64, charging = true)
     var screenshot: Screenshot = Screenshot.NoScreen
     override suspend fun saveScreenshot() = screenshot

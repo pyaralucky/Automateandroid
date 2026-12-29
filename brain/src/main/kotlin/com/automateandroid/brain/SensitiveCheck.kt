@@ -20,6 +20,9 @@ object SensitiveCheck {
     private val spokenDigits =
         Regex("""\b(?:(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|double|triple)\b[\s,-]*){4,}""", RegexOption.IGNORE_CASE)
 
+    /** For what stays on the phone: only words that name a secret, since a room or a shelf can have a number. */
+    fun namesSecret(text: String): Boolean = words.containsMatchIn(text) || upiAddress.containsMatchIn(text)
+
     fun isSensitive(text: String): Boolean =
         words.containsMatchIn(text) || upiAddress.containsMatchIn(text) || spokenDigits.containsMatchIn(text) ||
             digits.findAll(text).any { isLongNumber(it.value) }

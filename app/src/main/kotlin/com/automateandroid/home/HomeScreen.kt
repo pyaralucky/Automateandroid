@@ -23,10 +23,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -42,6 +42,8 @@ import com.automateandroid.action.People
 import com.automateandroid.action.PeopleCard
 import com.automateandroid.action.Places
 import com.automateandroid.action.PlacesCard
+import com.automateandroid.action.Playlists
+import com.automateandroid.action.PlaylistsCard
 import com.automateandroid.action.ReadyMessages
 import com.automateandroid.action.ReadyMessagesCard
 import com.automateandroid.action.rememberPersonActions
@@ -49,27 +51,37 @@ import com.automateandroid.brain.Agenda
 import com.automateandroid.brain.Call
 import com.automateandroid.brain.Command
 import com.automateandroid.brain.Control
+import com.automateandroid.brain.Emergency
+import com.automateandroid.brain.Forget
 import com.automateandroid.brain.Navigate
 import com.automateandroid.brain.OpenApp
 import com.automateandroid.brain.PersonCommand
 import com.automateandroid.brain.PhoneRules
 import com.automateandroid.brain.Play
+import com.automateandroid.brain.Recall
+import com.automateandroid.brain.Remember
 import com.automateandroid.brain.Remind
 import com.automateandroid.brain.ReminderTime
 import com.automateandroid.brain.SetAlarm
+import com.automateandroid.brain.ShowNotes
 import com.automateandroid.brain.Sms
 import com.automateandroid.brain.WhatsApp
 import com.automateandroid.claude.ClaudeSettings
 import com.automateandroid.claude.ClaudeSettingsCard
 import com.automateandroid.claude.rememberClaude
-import com.automateandroid.look.ScreenPadding
-import com.automateandroid.look.WideButton
 import com.automateandroid.control.label
 import com.automateandroid.control.rememberControls
+import com.automateandroid.emergency.EmergencyScreen
+import com.automateandroid.look.ScreenPadding
+import com.automateandroid.look.WideButton
+import com.automateandroid.note.FoundNotesCard
+import com.automateandroid.note.Notes
+import com.automateandroid.note.NotesCard
 import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.Speaker
 import com.automateandroid.phone.SpeechInput
+import com.automateandroid.phone.isMusicLink
 import com.automateandroid.plan.Birthdays
 import com.automateandroid.plan.BirthdaysCard
 import com.automateandroid.plan.day
@@ -133,6 +145,12 @@ fun HomeScreen(
     var editingPlaces by remember { mutableStateOf(false) }
     val birthdays = remember { Birthdays(context) }
     var editingBirthdays by remember { mutableStateOf(false) }
+    val playlists = remember { Playlists(context) }
+    var editingPlaylists by remember { mutableStateOf(false) }
+    val notes = remember { Notes(context) }
+    var editingNotes by remember { mutableStateOf(false) }
+    var foundNotes by remember { mutableStateOf(emptyList<String>()) }
+    var inEmergency by remember { mutableStateOf(false) }
     val ready = remember { ReadyMessages(context) }
     var editingReady by remember { mutableStateOf(false) }
     val act = rememberPersonActions(
@@ -201,7 +219,13 @@ fun HomeScreen(
         }
     }
 
-    fun play(command: Play) {
+    fun play(spoken: Play) {
+        val saved = if (spoken.app.isEmpty()) playlists.find(spoken.what) else null
+        if (saved != null && isMusicLink(saved)) {
+            if (!phone.openMusicLink(saved)) tell(context.getString(R.string.cannot_play))
+            return
+        }
+        val command = if (saved == null) spoken else Play(saved)
         // "Play Store" and "Play Games" are apps.
         val namesake = apps.orEmpty().find { it.label.equals("play ${command.what}", ignoreCase = true) }
         val app = if (command.app.isEmpty()) usualMusicApp(apps.orEmpty(), blocked) else appsNamed(apps.orEmpty(), command.app).firstOrNull()
@@ -225,6 +249,32 @@ fun HomeScreen(
         onSetUpAssistant = { showingShortcuts = true },
     )
 
+    /** A question no note answers goes to Claude, as any other question would. */
+    fun recall(command: Recall, words: String?) {
+        val found = notes.find(command.about)
+        when {
+            found.isNotEmpty() -> {
+                foundNotes = found
+                talk.say(context.getString(R.string.your_note, found.first()))
+            }
+            claude.hasKey && words != null -> askAgain?.invoke(words)
+            else -> tell(context.getString(R.string.no_note, command.about))
+        }
+    }
+
+    fun forget(command: Forget) {
+        val found = notes.find(command.about)
+        when (found.size) {
+            0 -> tell(context.getString(R.string.no_note, command.about))
+            1 -> {
+                notes.forget(found.single())
+                tell(context.getString(R.string.note_forgotten, found.single()))
+            }
+            // The user picks which ones to take out.
+            else -> editingNotes = true
+        }
+    }
+
     /** [options] are ways one command could have been heard, best first. [words] are the user's own. */
     fun run(options: List<Command>, words: String?) {
         clearSearch()
@@ -237,6 +287,14 @@ fun HomeScreen(
             is Remind -> plans.remind(options.filterIsInstance<Remind>().run { firstOrNull { it.at != null } ?: first() })
             is Agenda -> plans.show(best)
             is Control -> control(best)
+            Emergency -> {
+                inEmergency = true
+                talk.say(context.getString(R.string.emergency_spoken))
+            }
+            is Remember -> tell(if (notes.add(best.text)) context.getString(R.string.note_saved, best.text) else context.getString(R.string.note_refused))
+            is Recall -> recall(best, words)
+            is Forget -> forget(best)
+            ShowNotes -> editingNotes = true
             is Navigate -> if (!phone.navigate(places.address(best.place))) tell(context.getString(R.string.cannot_navigate))
         }
     }
@@ -317,6 +375,10 @@ fun HomeScreen(
         editingPlaces = false
         editingReady = false
         editingBirthdays = false
+        editingPlaylists = false
+        editingNotes = false
+        foundNotes = emptyList()
+        inEmergency = false
         settingUpClaude = false
         settingUpVoice = false
         showingRecent = false
@@ -365,6 +427,10 @@ fun HomeScreen(
     if (editingPeople) PeopleCard(people, onClose = { editingPeople = false })
     if (editingPlaces) PlacesCard(places, onClose = { editingPlaces = false })
     if (editingReady) ReadyMessagesCard(ready, onClose = { editingReady = false })
+    if (editingPlaylists) PlaylistsCard(playlists, onClose = { editingPlaylists = false })
+    if (editingNotes) NotesCard(notes, onClose = { editingNotes = false })
+    if (foundNotes.isNotEmpty()) FoundNotesCard(foundNotes, onClose = { foundNotes = emptyList() })
+    if (inEmergency) EmergencyScreen(phone, people.all, onClose = { inEmergency = false })
     if (editingBirthdays) {
         BirthdaysCard(birthdays, onSaved = { plans.setBirthdays(birthdays.all) }, onClose = { editingBirthdays = false })
     }
@@ -373,10 +439,13 @@ fun HomeScreen(
     if (showingSettings) {
         SettingsScreen(
             listOf(
+                R.string.emergency to { inEmergency = true },
                 R.string.family to { editingPeople = true },
                 R.string.places to { editingPlaces = true },
                 R.string.ready to { editingReady = true },
                 R.string.birthdays to { editingBirthdays = true },
+                R.string.notes to { editingNotes = true },
+                R.string.playlists to { editingPlaylists = true },
                 R.string.reminders to plans.showReminders,
                 R.string.voice to { settingUpVoice = true },
                 R.string.open_from_any_app to { showingShortcuts = true },
@@ -471,4 +540,9 @@ private fun Command.suggestion(context: Context) = when (this) {
     is Navigate -> context.getString(R.string.suggest_navigate, place)
     is SetAlarm -> context.getString(R.string.suggest_alarm)
     is Control -> label(context)
+    Emergency -> context.getString(R.string.emergency)
+    is Remember -> context.getString(R.string.suggest_remember, text)
+    is Recall -> context.getString(R.string.suggest_recall, about)
+    is Forget -> context.getString(R.string.suggest_forget, about)
+    ShowNotes -> context.getString(R.string.notes)
 }

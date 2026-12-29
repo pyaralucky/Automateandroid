@@ -165,6 +165,17 @@ class AndroidPhoneControl(context: Context) : PhoneControl {
         return packageName != null && start(Intent(Intent.ACTION_SEARCH).putExtra(SearchManager.QUERY, what).setPackage(packageName))
     }
 
+    override fun openMusicLink(link: String): Boolean {
+        if (!isMusicLink(link)) return false
+        val open = Intent(Intent.ACTION_VIEW, Uri.parse(link))
+        val inSpotify = "spotify" in link.substringAfter("://").substringBefore('/')
+        return inSpotify && start(Intent(open).setPackage("com.spotify.music")) || start(open)
+    }
+
+    override fun dial(number: String): Boolean = start(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+
+    override suspend fun whereabouts(): Whereabouts? = findWhereabouts(context)
+
     override fun battery(): BatteryState? = switches.battery()
 
     override suspend fun saveScreenshot(): Screenshot {

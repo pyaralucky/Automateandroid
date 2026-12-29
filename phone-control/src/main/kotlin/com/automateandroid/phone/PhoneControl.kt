@@ -65,6 +65,16 @@ data class Reminder(
     }
 }
 
+/** Where the phone was at [time]. [accuracy] is in metres. */
+data class Whereabouts(val latitude: Double, val longitude: Double, val accuracy: Float, val time: Long)
+
+/** True for a link that opens a playlist or a song in a music app. */
+fun isMusicLink(text: String): Boolean = musicLinks.any { text.startsWith(it, ignoreCase = true) } && text.none(Char::isWhitespace)
+
+private val musicLinks = listOf(
+    "https://open.spotify.com/", "https://spotify.link/", "https://music.youtube.com/", "https://www.youtube.com/", "https://youtube.com/", "https://youtu.be/",
+)
+
 /** [start] is null for an event that lasts all day. */
 data class CalendarEvent(val title: String, val start: Long?, val place: String = "")
 
@@ -164,6 +174,15 @@ interface PhoneControl {
 
     /** Asks a music app to find and play [what]. Without [packageName] the phone picks the app or asks the user. */
     fun play(what: String, packageName: String? = null): Boolean
+
+    /** Opens a link for which [isMusicLink] is true. The user may still have to press play. */
+    fun openMusicLink(link: String): Boolean
+
+    /** Opens the phone app with [number] filled in. The user starts the call there. */
+    fun dial(number: String): Boolean
+
+    /** Needs the location permission. Null if the phone cannot tell. May take some seconds. */
+    suspend fun whereabouts(): Whereabouts?
 
     /** Null if the phone does not say. */
     fun battery(): BatteryState?

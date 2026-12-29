@@ -111,3 +111,7 @@ fun PlacesCard(places: Places, onClose: () -> Unit) =
 @Composable
 fun ReadyMessagesCard(messages: ReadyMessages, onClose: () -> Unit) =
     SavedLinesCard(messages, R.string.ready, R.string.ready_detail, R.string.ready_list, R.string.ready_unclear, onClose)
+
+@Composable
+fun PlaylistsCard(playlists: Playlists, onClose: () -> Unit) =
+    SavedLinesCard(playlists, R.string.playlists, R.string.playlists_detail, R.string.playlists_list, R.string.playlists_unclear, onClose)

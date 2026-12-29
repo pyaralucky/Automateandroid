@@ -14,7 +14,7 @@ internal object ReminderRules {
     private val number = """\d{1,3}|${numbers.joinToString("|")}"""
     private val days = DayOfWeek.entries.joinToString("|") { it.name.lowercase() }
 
-    private val start = rule("""remind\s+me\b|(?:set|create|add|make)\s+(?:an?\s+)?reminder\b|reminder\b""")
+    private val start = rule("""remind\s+me\b|(?:don['’]?t\s+forget|remember)(?=\s+to\b)|(?:set|create|add|make)\s+(?:an?\s+)?reminder\b|reminder\b""")
     private val link = rule("""\s*[,:]?\s*\b(?:to|about|that|of|for)\b\s*|\s*[,:]\s*|\s+""")
     private val wait = rule("""(?:in|after)\s+(half\s+an|an?|$number)\s*(minute|min|hour|hr|day|week)s?""")
     private val clock = rule(

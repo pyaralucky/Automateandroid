@@ -16,12 +16,15 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import com.automateandroid.FakeClaude
 import androidx.test.core.app.ApplicationProvider
-import com.automateandroid.action.Places
+import com.automateandroid.FakeClaude
 import com.automateandroid.FakePhone
 import com.automateandroid.FakeSpeech
+import com.automateandroid.action.Places
+import com.automateandroid.action.Playlists
+import com.automateandroid.note.Notes
 import com.automateandroid.phone.Screenshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,8 +33,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w400dp-h890dp")
@@ -142,6 +145,36 @@ class CommandTest {
         did("navigate 12 MG Road, Pune", "navigate Pune Station")
     }
 
+    @Test fun `a saved playlist is opened by its short name`() {
+        val link = "https://open.spotify.com/playlist/abc?si=1"
+        val playlists = Playlists(ApplicationProvider.getApplicationContext())
+        assertEquals(listOf("Evening - https://example.com/x", link), playlists.save("Evening - https://example.com/x\n$link"))
+        playlists.save("Morning songs - $link\nFocus: Weightless Marconi Union")
+        show()
+        type("play my morning songs")
+        type("play focus playlist")
+        type("play Kesariya")
+        did("link $link", "play Weightless Marconi Union in null", "play Kesariya in null")
+    }
+
+    @Test fun `a note is kept and found again`() {
+        show()
+        type("remember my car is in B2")
+        type("where is my car?")
+        compose.onNodeWithText("my car is in B2").assertIsDisplayed()
+        compose.onNodeWithText("Close").performClick()
+        type("forget my car")
+        assertEquals("", Notes(ApplicationProvider.getApplicationContext()).text)
+        did()
+    }
+
+    @Test fun `emergency opens its screen and does nothing else`() {
+        show()
+        type("emergency")
+        compose.onNodeWithText("Call 112").assertIsDisplayed()
+        did()
+    }
+
     @Test fun `an unknown app says so`() {
         show()
         type("open zzz")
@@ -163,7 +196,7 @@ class CommandTest {
     @Test fun `the blocked list can be changed and is remembered`() {
         show()
         compose.onNodeWithContentDescription("Settings").performClick()
-        compose.onNodeWithText("Blocked apps").performClick()
+        compose.onNodeWithText("Blocked apps").performScrollTo().performClick()
         val bank = compose.onNode(isToggleable() and hasText("HDFC Bank"))
         val camera = compose.onNode(isToggleable() and hasText("Camera"))
         bank.assertIsOn().performClick().assertIsOff()

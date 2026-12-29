@@ -35,10 +35,17 @@ object PhoneRules {
     )
     private val open = rule("""(?:open|launch|start)\s+(?:up\s+)?(?:the\s+)?(.+?)(?:\s+app)?""")
 
+    private val emergency = rule(
+        """(?:(?:it['’]?s|this\s+is)\s+)?(?:an?\s+)?emergency(?:\s+(?:call|help|mode|screen|contacts?|numbers?))?|s\.?\s?o\.?\s?s|help(?:\s+me)?(?:[\s,!]+help(?:\s+me)?)*|i\s+need\s+help|""" +
+            """(?:call|phone|ring|dial|get)\s+(?:up\s+)?(?:for\s+)?(?:me\s+)?(?:the\s+|an?\s+)?(?:police|ambulance|fire\s?(?:brigade|service|department)|emergency(?:\s+(?:services?|number))?|help)""",
+    )
+
     /** Null when the text is not a command these rules know. */
     fun understand(text: String): Command? {
         val words = text.trim().replace(politeStart, "")
+        if (emergency.matches(words.replace(politeEnd, ""))) return Emergency
         ReminderRules.understand(words.replace(politeEnd, ""))?.let { return it }
+        (NoteRules.understand(words.replace(politeEnd, "")) as? Remember)?.let { return it }
         tellSomeone(words.trim())?.let { return it }
         val start = messageStart.find(words)
         val order = (if (start == null) words else words.substring(0, start.range.first)).replace(politeEnd, "")
@@ -49,9 +56,12 @@ object PhoneRules {
         val whole = words.replace(politeEnd, "")
         AlarmRules.understand(whole)?.let { return it }
         ControlRules.understand(whole)?.let { return it }
+        if (NoteRules.understand(whole) == ShowNotes) return ShowNotes
         navigate.matchEntire(whole)?.let { return Navigate(it.groupValues[1].trim()) }
         open.matchEntire(whole)?.let { return OpenApp(it.groupValues[1].trim()) }
-        return if (start == null) call.matchEntire(order)?.let { Call(it.groupValues[1].trim()) } else null
+        if (start == null) call.matchEntire(order)?.let { return Call(it.groupValues[1].trim()) }
+        // Last, so that "what's my battery level" is not taken for a note.
+        return NoteRules.understand(whole)
     }
 
     /** "Tell Ravi I'm late" goes by WhatsApp, unless the user says "by SMS". */

@@ -1,6 +1,7 @@
 package com.automateandroid.action
 
 import android.content.Context
+import com.automateandroid.phone.isMusicLink
 import com.automateandroid.phone.simplified
 
 /** A short name and what it stands for. */
@@ -33,6 +34,21 @@ class Places(context: Context) : SavedLines<Named>(context, "places", ::namedIn)
         val small = setOf("the", "my")
     }
 }
+
+/** Playlists by a short name, for "play my morning songs". */
+class Playlists(context: Context) : SavedLines<Named>(context, "playlists", ::playlistIn) {
+    /** The saved link or words, or null if there is none. */
+    fun find(what: String): String? = key(what).let { wanted -> all.find { wanted.isNotEmpty() && key(it.name) == wanted }?.meaning }
+
+    private fun key(name: String) = name.key(small).let { words -> if (words.size > 1) words.dropLastWhile { it == "playlist" } else words }
+
+    private companion object {
+        val small = setOf("the", "my", "some")
+    }
+}
+
+/** What to play is a link to a music app, or words to search for there. */
+internal fun playlistIn(line: String): Named? = namedIn(line)?.takeIf { "://" !in it.meaning || isMusicLink(it.meaning) }
 
 /** Longer wording by a short name, so that "tell my wife I'm leaving" sends what was saved as "leaving". */
 class ReadyMessages(context: Context) : SavedLines<Named>(context, "ready_messages", ::namedIn) {

@@ -17,7 +17,8 @@ class FakePermissions(var allow: Boolean = false) : ActivityResultRegistryOwner 
             options: ActivityOptionsCompat?,
         ) {
             asked += input
-            dispatchResult(requestCode, allow)
+            val answer: Any = if (input is Array<*>) input.associateWith { allow } else allow
+            dispatchResult(requestCode, answer)
         }
     }
 }
