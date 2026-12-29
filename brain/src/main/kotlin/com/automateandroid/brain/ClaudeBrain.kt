@@ -30,6 +30,7 @@ Actions, and the fields each one uses:
 - remind: what, and date and time of the moment to remind the user
 - agenda: date of the day whose plans the user wants to see, from today to six days ahead
 - navigate: place
+- control: what
 - none: reason
 
 Leave every other field empty.
@@ -37,6 +38,7 @@ Leave every other field empty.
 who is the contact's name exactly as the user said it, without words like "my friend". You cannot see the contacts. Never put a phone number in who.
 message is written from the user to that person, in the user's own language and close to their words. Add no facts, greetings or sign-off of your own.
 what is the reminder itself, close to the user's words, such as "call Ravi".
+For control, what is one of these English phrases, with your own values: "timer for 1 hour 30 minutes", "show timers", "torch on", "torch off", "volume to 40 percent", "volume up", "volume down", "mute", "unmute", "brightness to 40 percent", "brightness up", "brightness down", "pause the music", "resume the music", "next song", "previous song", "play" and then a song, artist or film as the user said it, with "on Spotify" or "on YouTube" only if the user named the app, "battery level", "wifi settings", "bluetooth settings", "do not disturb settings".
 app is the app's usual name. When the user names an app only as the way to send a message, use sms or whatsapp instead. A message with no app named is sms.
 date is YYYY-MM-DD and time is HH:MM on a 24-hour clock, worked out from the current time you are given.
 

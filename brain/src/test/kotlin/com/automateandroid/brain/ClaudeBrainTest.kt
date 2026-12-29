@@ -89,6 +89,13 @@ class ClaudeBrainTest {
         assertEquals(Navigate("Pune Station"), understood("action" to "navigate", "place" to "Pune Station"))
     }
 
+    @Test fun `a control must be one the phone knows`() {
+        assertEquals(StartTimer(600), understood("action" to "control", "what" to "timer for 10 minutes"))
+        assertEquals(Brightness(Level.To(20)), understood("action" to "control", "what" to "brightness to 20 percent"))
+        assertNull(understood("action" to "control", "what" to "factory reset"))
+        assertNull(understood("action" to "control", "what" to "call Ravi"))
+    }
+
     @Test fun `an alarm must be within a day`() {
         fun next(date: String, time: String) = (understood("action" to "alarm", "date" to date, "time" to time) as SetAlarm?)?.next(now.toLocalTime())
         assertEquals(LocalTime.of(8, 50), next("2026-12-29", "08:50"))

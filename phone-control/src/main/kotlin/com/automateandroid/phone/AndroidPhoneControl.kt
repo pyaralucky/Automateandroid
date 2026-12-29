@@ -1,6 +1,7 @@
 package com.automateandroid.phone
 
 import android.Manifest
+import android.app.SearchManager
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
@@ -17,6 +18,7 @@ import android.os.UserHandle
 import android.os.UserManager
 import android.provider.AlarmClock
 import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.MediaStore
 import android.provider.Settings
 import android.telephony.PhoneNumberUtils
 import android.telephony.TelephonyManager
@@ -40,6 +42,7 @@ class AndroidPhoneControl(context: Context) : PhoneControl {
     private val context = context.applicationContext
     private val launcherApps = this.context.getSystemService(LauncherApps::class.java)
     private val reminders = Reminders(this.context)
+    private val switches = Switches(this.context)
     private val userManager = this.context.getSystemService(UserManager::class.java)
 
     override fun installedApps(): Flow<List<InstalledApp>> = callbackFlow {
@@ -126,6 +129,46 @@ class AndroidPhoneControl(context: Context) : PhoneControl {
             .putExtra(AlarmClock.EXTRA_MINUTES, minute)
             .putExtra(AlarmClock.EXTRA_SKIP_UI, true),
     )
+
+    override fun startTimer(seconds: Int): Boolean = start(
+        Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, seconds).putExtra(AlarmClock.EXTRA_SKIP_UI, true),
+    )
+
+    override fun showTimers(): Boolean = start(Intent(AlarmClock.ACTION_SHOW_TIMERS))
+
+    override fun setTorch(on: Boolean): Boolean = switches.setTorch(on)
+
+    override var volume: Int by switches::volume
+
+    override fun mute(on: Boolean) = switches.mute(on)
+
+    override var brightness: Int by switches::brightness
+
+    override fun canSetBrightness(): Boolean = Settings.System.canWrite(context)
+
+    override fun openBrightnessPermission(): Boolean =
+        start(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+
+    override fun pressMediaKey(key: MediaKey) = switches.press(key)
+
+    override fun play(what: String, packageName: String?): Boolean {
+        val play = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+            .putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
+            .putExtra(SearchManager.QUERY, what)
+            .setPackage(packageName)
+        if (start(play)) return true
+        // Some apps can only search. The user then taps the song.
+        return packageName != null && start(Intent(Intent.ACTION_SEARCH).putExtra(SearchManager.QUERY, what).setPackage(packageName))
+    }
+
+    override fun battery(): BatteryState? = switches.battery()
+
+    override fun openSystemPage(page: SystemPage): Boolean = when (page) {
+        SystemPage.Wifi -> start(Intent(Settings.Panel.ACTION_WIFI)) || start(Intent(Settings.ACTION_WIFI_SETTINGS))
+        SystemPage.Bluetooth -> start(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+        // Android has this page on every version, but documents only the one for sound.
+        SystemPage.DoNotDisturb -> start(Intent("android.settings.ZEN_MODE_SETTINGS")) || start(Intent(Settings.ACTION_SOUND_SETTINGS))
+    }
 
     override fun navigate(place: String): Boolean {
         val directions = Uri.parse("https://www.google.com/maps/dir/?api=1").buildUpon()

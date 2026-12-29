@@ -42,11 +42,14 @@ import com.automateandroid.action.rememberPersonActions
 import com.automateandroid.brain.Agenda
 import com.automateandroid.brain.Call
 import com.automateandroid.brain.Command
+import com.automateandroid.brain.Control
 import com.automateandroid.brain.Navigate
 import com.automateandroid.brain.OpenApp
 import com.automateandroid.brain.PersonCommand
 import com.automateandroid.brain.PhoneRules
+import com.automateandroid.brain.Play
 import com.automateandroid.brain.Remind
+import com.automateandroid.brain.ReminderTime
 import com.automateandroid.brain.SetAlarm
 import com.automateandroid.brain.Sms
 import com.automateandroid.brain.WhatsApp
@@ -55,6 +58,8 @@ import com.automateandroid.claude.ClaudeSettingsCard
 import com.automateandroid.claude.rememberClaude
 import com.automateandroid.look.ScreenPadding
 import com.automateandroid.look.WideButton
+import com.automateandroid.control.label
+import com.automateandroid.control.rememberControls
 import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.Speaker
@@ -173,6 +178,29 @@ fun HomeScreen(
         }
     }
 
+    fun play(command: Play) {
+        // "Play Store" and "Play Games" are apps.
+        val namesake = apps.orEmpty().find { it.label.equals("play ${command.what}", ignoreCase = true) }
+        val app = if (command.app.isEmpty()) null else appsNamed(apps.orEmpty(), command.app).firstOrNull()
+        when {
+            namesake != null -> openByCommand(listOf(namesake.label))
+            app == null && command.app.isNotEmpty() -> tell(context.getString(R.string.no_apps_found, command.app))
+            app != null && app in blocked -> refused = app
+            !phone.play(command.what, app?.packageName) -> tell(context.getString(R.string.cannot_play))
+        }
+    }
+
+    val control = rememberControls(
+        phone,
+        talk,
+        homePresses,
+        onNoTimers = {
+            val end = LocalDateTime.now().plusSeconds(it.toLong())
+            plans.remind(Remind(context.getString(R.string.timer_reminder), ReminderTime.Exactly(end)))
+        },
+        onPlay = ::play,
+    )
+
     /** [options] are ways one command could have been heard, best first. [words] are the user's own. */
     fun run(options: List<Command>, words: String?) {
         clearSearch()
@@ -184,6 +212,7 @@ fun HomeScreen(
             // A way of hearing it that has a time is better than one without.
             is Remind -> plans.remind(options.filterIsInstance<Remind>().run { firstOrNull { it.at != null } ?: first() })
             is Agenda -> plans.show(best)
+            is Control -> control(best)
             is Navigate -> if (!phone.navigate(best.place)) tell(context.getString(R.string.cannot_navigate))
         }
     }
@@ -393,4 +422,5 @@ private fun Command.suggestion(context: Context) = when (this) {
     is Agenda -> context.getString(R.string.suggest_agenda, context.day(LocalDate.now().plusDays(daysAhead.toLong())))
     is Navigate -> context.getString(R.string.suggest_navigate, place)
     is SetAlarm -> context.getString(R.string.suggest_alarm)
+    is Control -> label(context)
 }

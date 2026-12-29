@@ -64,6 +64,46 @@ class CommandTest {
         did("open WhatsApp Business")
     }
 
+    @Test fun `quick controls`() {
+        show()
+        type("timer for 10 minutes")
+        type("torch on")
+        type("next song")
+        type("turn on wifi")
+        did("timer 600", "torch true", "music Next", "page Wifi")
+        type("volume up")
+        assertEquals(55, phone.volume)
+        type("brightness to 0")
+        assertEquals("still readable", 5, phone.brightness)
+    }
+
+    @Test fun `without timers in the clock app it becomes a reminder`() {
+        phone.hasTimers = false
+        show()
+        type("timer for 10 minutes")
+        assertEquals("Timer finished", phone.reminders.single().text)
+    }
+
+    @Test fun `brightness asks for its permission first`() {
+        phone.brightnessAllowed = false
+        show()
+        type("brightness to 80")
+        assertEquals(40, phone.brightness)
+        compose.onNodeWithText("Open settings").performClick()
+        did("brightness permission")
+    }
+
+    @Test fun `play finds the app that was named`() {
+        phone.apps.value += app("Play Store")
+        show()
+        type("play Arijit Singh")
+        type("play Kesariya on you tube")
+        type("play Kesariya on Spotify")
+        did("play Arijit Singh in null", "play Kesariya in ${app("YouTube").packageName}")
+        type("play store")
+        assertEquals("open Play Store", phone.log.last())
+    }
+
     @Test fun `an unknown app says so`() {
         show()
         type("open zzz")

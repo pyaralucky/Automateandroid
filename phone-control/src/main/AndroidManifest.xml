@@ -16,6 +16,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Only for the screen brightness. The user has to switch it on in the phone's settings. -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <!-- SEND_SMS is left out: the phone blocked the app once it was added. With it back, Jarvis sends SMS itself. -->
     <uses-feature
         android:name="android.hardware.microphone"

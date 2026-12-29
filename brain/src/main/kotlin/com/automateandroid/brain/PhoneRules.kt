@@ -40,6 +40,7 @@ object PhoneRules {
         sms.who(order)?.let { return Sms(it, message) }
         val whole = words.replace(politeEnd, "")
         AlarmRules.understand(whole)?.let { return it }
+        ControlRules.understand(whole)?.let { return it }
         navigate.matchEntire(whole)?.let { return Navigate(it.groupValues[1].trim()) }
         open.matchEntire(whole)?.let { return OpenApp(it.groupValues[1].trim()) }
         return if (start == null) call.matchEntire(order)?.let { Call(it.groupValues[1].trim()) } else null

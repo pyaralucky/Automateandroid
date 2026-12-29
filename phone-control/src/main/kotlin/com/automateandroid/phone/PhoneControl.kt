@@ -22,6 +22,12 @@ data class CalendarEvent(val title: String, val start: Long?, val place: String 
 
 enum class WhatsAppResult { Opened, NotInstalled, NumberNotComplete }
 
+data class BatteryState(val percent: Int, val charging: Boolean)
+
+enum class MediaKey { Play, Pause, Next, Previous }
+
+enum class SystemPage { Wifi, Bluetooth, DoNotDisturb }
+
 /**
  * Everything the assistant can do to the phone. The interface and the brain only use this type,
  * so another version, such as one for LineageOS, can replace [AndroidPhoneControl].
@@ -71,6 +77,39 @@ interface PhoneControl {
 
     /** Sets an alarm in the phone's clock app. It rings the next time the clock shows this time. */
     fun setAlarm(hour: Int, minute: Int): Boolean
+
+    /** Starts a timer in the phone's clock app. False if no clock app offers timers. */
+    fun startTimer(seconds: Int): Boolean
+
+    fun showTimers(): Boolean
+
+    /** False if there is no torch, or another app is using the camera. */
+    fun setTorch(on: Boolean): Boolean
+
+    /** The volume of music and videos, from 0 to 100. The phone has only some steps, so read it back after a change. */
+    var volume: Int
+
+    fun mute(on: Boolean)
+
+    /** The brightness of the screen, from 0 to 100. Setting it turns automatic brightness off and needs [canSetBrightness]. */
+    var brightness: Int
+
+    fun canSetBrightness(): Boolean
+
+    /** Opens the phone's screen where the user can let this app change the brightness. */
+    fun openBrightnessPermission(): Boolean
+
+    /** Presses a key of the app that played last. Nothing says whether that app reacted. */
+    fun pressMediaKey(key: MediaKey)
+
+    /** Asks a music app to find and play [what]. Without [packageName] the phone picks the app or asks the user. */
+    fun play(what: String, packageName: String? = null): Boolean
+
+    /** Null if the phone does not say. */
+    fun battery(): BatteryState?
+
+    /** Opens a switch that Android leaves to the user. */
+    fun openSystemPage(page: SystemPage): Boolean
 
     /** Opens the maps app with directions to [place]. The user starts the trip there. */
     fun navigate(place: String): Boolean

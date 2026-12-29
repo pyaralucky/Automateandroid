@@ -11,7 +11,7 @@ import java.time.temporal.ChronoUnit
 
 /** Checks what Claude sent back. Only a complete action from the fixed list gets through. */
 internal object ClaudeAnswer {
-    val actions = listOf("call", "sms", "whatsapp", "open_app", "alarm", "remind", "agenda", "navigate", "none")
+    val actions = listOf("call", "sms", "whatsapp", "open_app", "alarm", "remind", "agenda", "navigate", "control", "none")
     val fields = listOf("action", "who", "message", "what", "app", "date", "time", "place", "reason")
     private val json = ObjectMapper()
 
@@ -28,6 +28,8 @@ internal object ClaudeAnswer {
             "open_app" -> answer.field("app").ifEmpty { null }?.let(::OpenApp)
             "navigate" -> answer.field("place").ifEmpty { null }?.let(::Navigate)
             "alarm" -> answer.alarm(now)
+            // Claude only words it. The phone's own rules decide what it means.
+            "control" -> ControlRules.understand(answer.field("what"))
             "remind" -> answer.remind(now)
             "agenda" -> answer.agenda(now)
             else -> null

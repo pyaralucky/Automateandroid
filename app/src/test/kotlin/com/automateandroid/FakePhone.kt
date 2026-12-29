@@ -3,12 +3,15 @@ package com.automateandroid
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import com.automateandroid.home.app
+import com.automateandroid.phone.BatteryState
 import com.automateandroid.phone.CalendarEvent
 import com.automateandroid.phone.InstalledApp
+import com.automateandroid.phone.MediaKey
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.PhoneEntry
 import com.automateandroid.phone.Reminder
 import com.automateandroid.phone.SmsResult
+import com.automateandroid.phone.SystemPage
 import com.automateandroid.phone.WhatsAppResult
 import com.automateandroid.phone.matchContacts
 import com.automateandroid.phone.similarContacts
@@ -46,6 +49,24 @@ class FakePhone(private val contacts: List<PhoneEntry> = emptyList()) : PhoneCon
     }
 
     override fun setAlarm(hour: Int, minute: Int) = log.add("alarm %d:%02d".format(hour, minute))
+    var hasTimers = true
+    var brightnessAllowed = true
+    override fun startTimer(seconds: Int) = hasTimers && log.add("timer $seconds")
+    override fun showTimers() = log.add("timers")
+    override fun setTorch(on: Boolean) = log.add("torch $on")
+    override var volume = 40
+    override fun mute(on: Boolean) {
+        log.add("mute $on")
+    }
+    override var brightness = 40
+    override fun canSetBrightness() = brightnessAllowed
+    override fun openBrightnessPermission() = log.add("brightness permission")
+    override fun pressMediaKey(key: MediaKey) {
+        log.add("music $key")
+    }
+    override fun play(what: String, packageName: String?) = log.add("play $what in $packageName")
+    override fun battery() = BatteryState(64, charging = true)
+    override fun openSystemPage(page: SystemPage) = log.add("page $page")
     override fun navigate(place: String) = log.add("navigate $place")
     val reminders = mutableListOf<Reminder>()
     var showsReminders = true
