@@ -36,24 +36,43 @@ class AndroidSpeaker(context: Context) : Speaker, AutoCloseable {
     private var sentences = 0
 
     override suspend fun speak(text: String, language: String): Boolean = withContext(Dispatchers.Main.immediate) {
-        val engine = engine ?: TextToSpeech(context) { started.complete(it == TextToSpeech.SUCCESS) }.also {
-            it.setAudioAttributes(asAssistant)
-            engine = it
+        val usedBefore = engine != null
+        var spoken = trySpeaking(text, language)
+        if (spoken == null && usedBefore) {
+            // The phone can stop the engine at any time, and a connection to it then stays dead.
+            close()
+            spoken = trySpeaking(text, language)
         }
-        if (withTimeoutOrNull(START_MILLIS) { started.await() } != true || !engine.useOfflineVoice(language)) return@withContext false
+        spoken ?: false
+    }
+
+    /** Null if the engine did not take the sentence. */
+    private suspend fun trySpeaking(text: String, language: String): Boolean? {
+        val engine = engine ?: connect()
+        if (withTimeoutOrNull(START_MILLIS) { started.await() } != true || !engine.useOfflineVoice(language)) return null
         audio.requestAudioFocus(focus)
-        try {
+        return try {
+            var taken = true
             // Some engines never say that they have finished.
-            withTimeoutOrNull(LONGEST_MILLIS) { engine.say(text) } ?: false
+            val finished = withTimeoutOrNull(LONGEST_MILLIS) { engine.say(text) { taken = false } } ?: false
+            if (taken) finished else null
         } finally {
             audio.abandonAudioFocusRequest(focus)
+        }
+    }
+
+    private fun connect(): TextToSpeech {
+        val ready = CompletableDeferred<Boolean>()
+        started = ready
+        return TextToSpeech(context) { ready.complete(it == TextToSpeech.SUCCESS) }.also {
+            it.setAudioAttributes(asAssistant)
+            engine = it
         }
     }
 
     override fun close() {
         engine?.shutdown()
         engine = null
-        started = CompletableDeferred()
     }
 
     /** What is read out can hold names and plans, so a voice that works over the internet is never used. */
@@ -69,7 +88,7 @@ class AndroidSpeaker(context: Context) : Speaker, AutoCloseable {
         return setVoice(offline) == TextToSpeech.SUCCESS
     }
 
-    private suspend fun TextToSpeech.say(text: String): Boolean = suspendCancellableCoroutine { result ->
+    private suspend fun TextToSpeech.say(text: String, onRefused: () -> Unit): Boolean = suspendCancellableCoroutine { result ->
         val sentence = "jarvis ${++sentences}"
         fun finished(id: String?, spoken: Boolean) {
             if (id == sentence && result.isActive) result.resume(spoken)
@@ -85,6 +104,9 @@ class AndroidSpeaker(context: Context) : Speaker, AutoCloseable {
             override fun onError(id: String?, error: Int) = finished(id, false)
         })
         result.invokeOnCancellation { stop() }
-        if (speak(text.take(TextToSpeech.getMaxSpeechInputLength()), TextToSpeech.QUEUE_FLUSH, null, sentence) != TextToSpeech.SUCCESS) finished(sentence, false)
+        if (speak(text.take(TextToSpeech.getMaxSpeechInputLength()), TextToSpeech.QUEUE_FLUSH, null, sentence) != TextToSpeech.SUCCESS) {
+            onRefused()
+            finished(sentence, false)
+        }
     }
 }
