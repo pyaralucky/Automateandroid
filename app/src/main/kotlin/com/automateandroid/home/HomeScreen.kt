@@ -60,12 +60,14 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.automateandroid.R
 import com.automateandroid.action.rememberPersonActions
+import com.automateandroid.brain.Agenda
 import com.automateandroid.brain.Call
 import com.automateandroid.brain.Command
 import com.automateandroid.brain.Navigate
 import com.automateandroid.brain.OpenApp
 import com.automateandroid.brain.PersonCommand
 import com.automateandroid.brain.PhoneRules
+import com.automateandroid.brain.Remind
 import com.automateandroid.brain.SetAlarm
 import com.automateandroid.brain.Sms
 import com.automateandroid.brain.WhatsApp
@@ -75,10 +77,14 @@ import com.automateandroid.claude.rememberClaude
 import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.SpeechInput
+import com.automateandroid.plan.day
+import com.automateandroid.plan.dayAndTime
+import com.automateandroid.plan.rememberPlans
 import com.automateandroid.voice.StoredVoiceSettings
 import com.automateandroid.voice.VoiceSettingsCard
 import com.automateandroid.voice.rememberListener
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Date
@@ -109,6 +115,11 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
     var spokenWords by remember { mutableStateOf<String?>(null) }
     var askAgain by remember { mutableStateOf<((String) -> Unit)?>(null) }
     val act = rememberPersonActions(
+        phone,
+        homePresses,
+        onAskClaude = spokenWords?.takeIf { claude.hasKey }?.let { words -> { askAgain?.invoke(words) } },
+    )
+    val plans = rememberPlans(
         phone,
         homePresses,
         onAskClaude = spokenWords?.takeIf { claude.hasKey }?.let { words -> { askAgain?.invoke(words) } },
@@ -162,6 +173,9 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
             is PersonCommand -> act(options.filterIsInstance<PersonCommand>())
             is OpenApp -> openByCommand(options.filterIsInstance<OpenApp>().map { it.name })
             is SetAlarm -> setAlarm(best)
+            // A way of hearing it that has a time is better than one without.
+            is Remind -> plans.remind(options.filterIsInstance<Remind>().run { firstOrNull { it.at != null } ?: first() })
+            is Agenda -> plans.show(best)
             is Navigate -> if (!phone.navigate(best.place)) toast(context.getString(R.string.cannot_navigate))
         }
     }
@@ -248,6 +262,7 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
                 isHome,
                 onVoice = { settingUpVoice = true },
                 onClaude = { settingUpClaude = true },
+                onReminders = plans.showReminders,
                 onRecent = { showingRecent = true },
                 onBlockedApps = { editingBlocked = true },
             ) {
@@ -325,6 +340,9 @@ private fun Command.suggestion(context: Context) = when (this) {
     is Sms -> context.getString(R.string.suggest_sms, who)
     is WhatsApp -> context.getString(R.string.suggest_whatsapp, who)
     is OpenApp -> context.getString(R.string.suggest_open, name)
+    is Remind -> at?.next(LocalDateTime.now())?.let { context.getString(R.string.suggest_remind_at, context.dayAndTime(it), what) }
+        ?: context.getString(R.string.suggest_remind, what)
+    is Agenda -> context.getString(R.string.suggest_agenda, context.day(LocalDate.now().plusDays(daysAhead.toLong())))
     is Navigate -> context.getString(R.string.suggest_navigate, place)
     is SetAlarm -> context.getString(R.string.suggest_alarm)
 }
@@ -334,6 +352,7 @@ private fun TopButtons(
     isHome: Boolean,
     onVoice: () -> Unit,
     onClaude: () -> Unit,
+    onReminders: () -> Unit,
     onRecent: () -> Unit,
     onBlockedApps: () -> Unit,
     onHomeApp: () -> Unit,
@@ -352,6 +371,7 @@ private fun TopButtons(
                         onClick()
                     },
                 )
+                item(R.string.reminders, onReminders)
                 item(R.string.voice, onVoice)
                 item(R.string.claude, onClaude)
                 item(R.string.recent_commands, onRecent)

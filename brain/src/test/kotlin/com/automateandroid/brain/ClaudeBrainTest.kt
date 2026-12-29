@@ -98,6 +98,18 @@ class ClaudeBrainTest {
         assertNull(understood("action" to "alarm", "date" to "soon", "time" to "7"))
     }
 
+    @Test fun `reminders and plans`() {
+        val remind = arrayOf("action" to "remind", "what" to "pay rent", "time" to "09:00")
+        assertEquals(
+            Remind("pay rent", ReminderTime.Exactly(LocalDateTime.parse("2027-01-05T09:00"))),
+            understood(*remind, "date" to "2027-01-05"),
+        )
+        assertNull(understood(*remind, "date" to "2026-12-28"))
+        assertNull(understood(*remind))
+        assertEquals(Agenda(1), understood("action" to "agenda", "date" to "2026-12-30"))
+        assertNull(understood("action" to "agenda", "date" to "2026-12-28"))
+    }
+
     @Test fun `incomplete or invented answers do nothing`() {
         assertNull(understood("action" to "call"))
         assertNull(understood("action" to "call", "who" to "9876543210"))

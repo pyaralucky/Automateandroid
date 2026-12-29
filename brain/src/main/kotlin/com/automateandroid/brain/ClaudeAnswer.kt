@@ -7,11 +7,12 @@ import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 
 /** Checks what Claude sent back. Only a complete action from the fixed list gets through. */
 internal object ClaudeAnswer {
-    val actions = listOf("call", "sms", "whatsapp", "open_app", "alarm", "navigate", "none")
-    val fields = listOf("action", "who", "message", "app", "date", "time", "place", "reason")
+    val actions = listOf("call", "sms", "whatsapp", "open_app", "alarm", "remind", "agenda", "navigate", "none")
+    val fields = listOf("action", "who", "message", "what", "app", "date", "time", "place", "reason")
     private val json = ObjectMapper()
 
     fun read(text: String, now: LocalDateTime): Answer {
@@ -27,6 +28,8 @@ internal object ClaudeAnswer {
             "open_app" -> answer.field("app").ifEmpty { null }?.let(::OpenApp)
             "navigate" -> answer.field("place").ifEmpty { null }?.let(::Navigate)
             "alarm" -> answer.alarm(now)
+            "remind" -> answer.remind(now)
+            "agenda" -> answer.agenda(now)
             else -> null
         }
         return if (command != null) Answer.Understood(command) else Answer.NotUnderstood(answer.field("reason").take(200))
@@ -37,18 +40,33 @@ internal object ClaudeAnswer {
     /** A number never comes from Claude: it was not sent one, so it could only be made up. */
     private fun JsonNode.who() = field("who").takeIf { who -> who.isNotEmpty() && who.count(Char::isDigit) < 3 }
 
+    private fun JsonNode.date(): LocalDate? = try {
+        LocalDate.parse(field("date"))
+    } catch (_: DateTimeException) {
+        null
+    }
+
+    private fun JsonNode.moment(): LocalDateTime? = try {
+        date()?.atTime(LocalTime.parse(field("time")))
+    } catch (_: DateTimeException) {
+        null
+    }
+
+    private fun JsonNode.remind(now: LocalDateTime): Remind? {
+        val moment = moment() ?: return null
+        val what = field("what")
+        return if (what.isEmpty() || moment <= now) null else Remind(what, ReminderTime.Exactly(moment))
+    }
+
+    private fun JsonNode.agenda(now: LocalDateTime): Agenda? {
+        val days = ChronoUnit.DAYS.between(now.toLocalDate(), date() ?: return null)
+        return if (days in 0..6) Agenda(days.toInt()) else null
+    }
+
     private fun JsonNode.alarm(now: LocalDateTime): SetAlarm? {
-        val time: LocalTime
-        val date: LocalDate
-        try {
-            time = LocalTime.parse(field("time"))
-            date = LocalDate.parse(field("date"))
-        } catch (_: DateTimeException) {
-            return null
-        }
-        val rings = date.atTime(time)
+        val rings = moment() ?: return null
         // A clock app takes only a time of day, so anything outside the next day would ring wrongly.
         if (!rings.isAfter(now)) return null
-        return SetAlarm(time, halfKnown = true, tooFar = rings.isAfter(now.plusDays(1)))
+        return SetAlarm(rings.toLocalTime(), halfKnown = true, tooFar = rings.isAfter(now.plusDays(1)))
     }
 }

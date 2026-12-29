@@ -3,13 +3,16 @@ package com.automateandroid
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import com.automateandroid.home.app
+import com.automateandroid.phone.CalendarEvent
 import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.PhoneEntry
+import com.automateandroid.phone.Reminder
 import com.automateandroid.phone.SmsResult
 import com.automateandroid.phone.WhatsAppResult
 import com.automateandroid.phone.matchContacts
 import com.automateandroid.phone.similarContacts
+import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Records what it was told to do in [log]. */
@@ -44,6 +47,19 @@ class FakePhone(private val contacts: List<PhoneEntry> = emptyList()) : PhoneCon
 
     override fun setAlarm(hour: Int, minute: Int) = log.add("alarm %d:%02d".format(hour, minute))
     override fun navigate(place: String) = log.add("navigate $place")
+    val reminders = mutableListOf<Reminder>()
+    var showsReminders = true
+    val events = mutableMapOf<LocalDate, List<CalendarEvent>>()
+
+    override fun reminders() = reminders.sortedBy { it.time }
+    override fun addReminder(text: String, time: Long) {
+        reminders += Reminder(reminders.size + 1L, text, time)
+    }
+    override fun deleteReminder(id: Long) {
+        reminders.removeAll { it.id == id }
+    }
+    override fun canShowReminders() = showsReminders
+    override suspend fun calendarEvents(day: LocalDate) = events[day].orEmpty()
     override fun isDefaultHome() = home
     override fun openHomeAppSettings() = log.add("home settings")
 }

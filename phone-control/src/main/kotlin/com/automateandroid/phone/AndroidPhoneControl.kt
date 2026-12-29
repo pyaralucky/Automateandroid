@@ -21,6 +21,7 @@ import android.provider.Settings
 import android.telephony.PhoneNumberUtils
 import android.telephony.TelephonyManager
 import java.text.Collator
+import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -38,6 +39,7 @@ private const val MAX_NAMES = 500
 class AndroidPhoneControl(context: Context) : PhoneControl {
     private val context = context.applicationContext
     private val launcherApps = this.context.getSystemService(LauncherApps::class.java)
+    private val reminders = Reminders(this.context)
     private val userManager = this.context.getSystemService(UserManager::class.java)
 
     override fun installedApps(): Flow<List<InstalledApp>> = callbackFlow {
@@ -131,6 +133,18 @@ class AndroidPhoneControl(context: Context) : PhoneControl {
         return start(Intent(Intent.ACTION_VIEW, directions).setPackage("com.google.android.apps.maps")) ||
             // Any other maps app shows the place, with its own button for directions.
             start(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(place))))
+    }
+
+    override fun reminders(): List<Reminder> = reminders.all()
+
+    override fun addReminder(text: String, time: Long) = reminders.add(text, time)
+
+    override fun deleteReminder(id: Long) = reminders.delete(id)
+
+    override fun canShowReminders(): Boolean = reminders.canShow()
+
+    override suspend fun calendarEvents(day: LocalDate): List<CalendarEvent> = withContext(Dispatchers.IO) {
+        loadEvents(context, day)
     }
 
     override fun isDefaultHome(): Boolean =

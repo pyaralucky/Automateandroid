@@ -27,6 +27,8 @@ Actions, and the fields each one uses:
 - sms, whatsapp: who, and message if the user gave one
 - open_app: app
 - alarm: date and time of the moment it should ring
+- remind: what, and date and time of the moment to remind the user
+- agenda: date of the day whose plans the user wants to see, from today to six days ahead
 - navigate: place
 - none: reason
 
@@ -34,6 +36,7 @@ Leave every other field empty.
 
 who is the contact's name exactly as the user said it, without words like "my friend". You cannot see the contacts. Never put a phone number in who.
 message is written from the user to that person, in the user's own language and close to their words. Add no facts, greetings or sign-off of your own.
+what is the reminder itself, close to the user's words, such as "call Ravi".
 app is the app's usual name. When the user names an app only as the way to send a message, use sms or whatsapp instead. A message with no app named is sms.
 date is YYYY-MM-DD and time is HH:MM on a 24-hour clock, worked out from the current time you are given.
 

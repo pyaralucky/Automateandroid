@@ -31,6 +31,7 @@ object PhoneRules {
     /** Null when the text is not a command these rules know. */
     fun understand(text: String): Command? {
         val words = text.trim().replace(politeStart, "")
+        ReminderRules.understand(words.replace(politeEnd, ""))?.let { return it }
         val start = messageStart.find(words)
         val order = (if (start == null) words else words.substring(0, start.range.first)).replace(politeEnd, "")
         val message = if (start == null) "" else words.substring(start.range.last + 1).trim()

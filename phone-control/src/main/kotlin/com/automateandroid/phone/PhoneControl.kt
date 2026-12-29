@@ -1,6 +1,7 @@
 package com.automateandroid.phone
 
 import android.graphics.drawable.Drawable
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
 /** One icon in the app list. [profile] separates a normal app from its work or cloned copy. */
@@ -13,6 +14,11 @@ data class InstalledApp(
 
 /** [Unknown] means the network has not answered, so the message may or may not have been sent. */
 enum class SmsResult { Sent, Failed, Unknown }
+
+data class Reminder(val id: Long, val text: String, val time: Long)
+
+/** [start] is null for an event that lasts all day. */
+data class CalendarEvent(val title: String, val start: Long?, val place: String = "")
 
 enum class WhatsAppResult { Opened, NotInstalled, NumberNotComplete }
 
@@ -68,6 +74,20 @@ interface PhoneControl {
 
     /** Opens the maps app with directions to [place]. The user starts the trip there. */
     fun navigate(place: String): Boolean
+
+    /** Reminders still to come, soonest first. */
+    fun reminders(): List<Reminder>
+
+    /** Shows [text] as a notification at [time], in milliseconds since 1970. Also works after a restart. */
+    fun addReminder(text: String, time: Long)
+
+    fun deleteReminder(id: Long)
+
+    /** False when the user has turned this app's notifications off, or not allowed them yet. */
+    fun canShowReminders(): Boolean
+
+    /** What the phone's calendars have for [day], in order. Needs the calendar permission. */
+    suspend fun calendarEvents(day: LocalDate): List<CalendarEvent>
 
     fun isDefaultHome(): Boolean
 
