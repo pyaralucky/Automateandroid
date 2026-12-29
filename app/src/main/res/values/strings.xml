@@ -29,6 +29,7 @@
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
     <string name="which_one">Which “%1$s”?</string>
+    <string name="did_you_mean">No “%1$s”. Did you mean one of these?</string>
     <string name="nobody_found">No contact matches “%1$s”</string>
     <string name="nobody_found_detail">Only contacts with a phone number are searched. For a message, say it like “text Ravi saying I’m late”.</string>
     <string name="contacts_needed">Contacts access is off</string>

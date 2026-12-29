@@ -8,6 +8,8 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -103,5 +105,14 @@ class CommandTest {
         type("alarm at 6:30 am")
         type("navigate to MG Road, Pune")
         did("alarm 6:30", "navigate MG Road, Pune")
+    }
+
+    @Test fun `an app that sounds alike is shown but not opened`() {
+        show()
+        type("open kamera")
+        did()
+        compose.onNodeWithText("YouTube").assertDoesNotExist()
+        compose.onAllNodesWithText("Camera").onLast().performClick()
+        did("open Camera")
     }
 }

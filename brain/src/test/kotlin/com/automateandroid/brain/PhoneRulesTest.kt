@@ -76,5 +76,11 @@ class PhoneRulesTest {
         }
     }
 
-    @Test fun `ring up`() = assertEquals(Call("Ravi"), PhoneRules.understand("please ring up Ravi"))
+    @Test fun `other ways to say call`() {
+        for (text in listOf("please ring up Ravi", "call to Ravi", "make a call to Ravi", "make a phone call to Ravi", "give a call to Ravi")) {
+            assertEquals(text, Call("Ravi"), PhoneRules.understand(text))
+        }
+        assertEquals(Call("Tony"), PhoneRules.understand("call Tony"))
+        assertEquals(Call("Upasana"), PhoneRules.understand("call Upasana"))
+    }
 }

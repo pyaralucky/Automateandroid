@@ -11,11 +11,17 @@ import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.PhoneEntry
 import com.automateandroid.phone.SmsResult
 import com.automateandroid.phone.WhatsAppResult
+import com.automateandroid.phone.isCalled
 import com.automateandroid.phone.phoneNumberIn
 
 /** What the user sees between giving a command and it being carried out. */
 sealed interface ActionCard {
-    data class Choose(val command: PersonCommand, val entries: List<PhoneEntry>) : ActionCard
+    data class Choose(
+        val command: PersonCommand,
+        val entries: List<PhoneEntry>,
+        /** True when no name matched and these only sound alike. */
+        val guesses: Boolean = false,
+    ) : ActionCard
     data class ConfirmCall(val entry: PhoneEntry) : ActionCard
     data class ConfirmSms(val entry: PhoneEntry, val text: String) : ActionCard
     data class SmsNotAllowed(val entry: PhoneEntry, val text: String) : ActionCard
@@ -40,10 +46,16 @@ class ActionFlow(private val phone: PhoneControl) {
 
     /** [options] are ways the command could have been heard, best first. The first that matches is used. */
     suspend fun start(options: List<PersonCommand>) {
-        for (command in options) {
-            val entries = find(command.who)
-            if (entries.isEmpty()) continue
+        for (option in options) {
+            val (command, entries) = match(option) ?: continue
             if (entries.size == 1) choose(command, entries.single()) else card = ActionCard.Choose(command, entries)
+            return
+        }
+        for (command in options) {
+            val entries = phone.findSimilarContacts(command.who)
+            if (entries.isEmpty()) continue
+            // Even a single guess has to be picked by the user.
+            card = ActionCard.Choose(command, entries, guesses = true)
             return
         }
         card = ActionCard.NobodyFound(options.first().who)
@@ -81,6 +93,23 @@ class ActionFlow(private val phone: PhoneControl) {
 
     fun close() {
         card = null
+    }
+
+    private suspend fun match(command: PersonCommand): Pair<PersonCommand, List<PhoneEntry>>? {
+        find(command.who).ifEmpty { null }?.let { return command to it }
+        val withText: (who: String, text: String) -> PersonCommand = when {
+            command is Sms && command.text.isEmpty() -> ::Sms
+            command is WhatsApp && command.text.isEmpty() -> ::WhatsApp
+            else -> return null
+        }
+        // "text Ravi I'm late" has no "saying", so look for the contact at the start of it.
+        val words = command.who.split(' ').filter { it.isNotEmpty() }
+        for (count in minOf(words.size - 1, 4) downTo 1) {
+            val who = words.take(count).joinToString(" ")
+            val entries = find(who).filter { it.name.isEmpty() || it.isCalled(who) }
+            if (entries.isNotEmpty()) return withText(who, words.drop(count).joinToString(" ")) to entries
+        }
+        return null
     }
 
     private suspend fun find(who: String): List<PhoneEntry> {

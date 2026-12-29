@@ -164,4 +164,24 @@ class MessageTest {
         type("whatsapp bus")
         did("open WhatsApp Business")
     }
+
+    @Test fun `a message without saying is split after the name`() {
+        type("text Ravi Kumar I'm running late")
+        sees("Send SMS to Ravi Kumar?")
+        sees("I'm running late")
+        did()
+    }
+
+    @Test fun `a word that only begins like a name is not taken for one`() {
+        type("text pri something")
+        sees("No contact matches “pri something”")
+    }
+
+    @Test fun `a name that sounds alike is offered but never used by itself`() {
+        type("whatsapp preeya saying hi")
+        sees("No “preeya”. Did you mean one of these?")
+        did()
+        tap("Priya")
+        did("whatsapp 111: hi")
+    }
 }

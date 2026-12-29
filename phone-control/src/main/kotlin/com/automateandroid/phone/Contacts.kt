@@ -20,6 +20,9 @@ fun matchContacts(entries: List<PhoneEntry>, wanted: String): List<PhoneEntry> {
         .sortedWith(compareBy({ it.name.words() != words }, { it.name.simplified() }))
 }
 
+/** True if every word of [wanted] is a whole word of this contact's name. */
+fun PhoneEntry.isCalled(wanted: String): Boolean = wanted.words().let { it.isNotEmpty() && name.words().containsAll(it) }
+
 /** The number in [text] if it is nothing but a phone number, or null. */
 fun phoneNumberIn(text: String): String? =
     text.trim().takeIf { it.matches(phoneNumber) && it.count(Char::isDigit) >= 3 }
@@ -29,10 +32,10 @@ private val phoneNumber = Regex("""\+?[0-9 ()\-]+""")
 
 private val wordBreak = Regex("""[^\p{L}\p{M}\p{N}]+""")
 
-private fun String.words() = simplified().split(wordBreak).filter { it.isNotEmpty() }
+internal fun String.words() = simplified().split(wordBreak).filter { it.isNotEmpty() }
 
 /** The same for a number saved with and without its country code. */
-private fun String.sameNumberKey(): String {
+internal fun String.sameNumberKey(): String {
     if (any { it == '*' || it == '#' }) return this
     val digits = filter(Char::isDigit)
     return if (digits.length > 10) digits.takeLast(10) else digits

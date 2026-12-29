@@ -9,6 +9,7 @@ import com.automateandroid.phone.PhoneEntry
 import com.automateandroid.phone.SmsResult
 import com.automateandroid.phone.WhatsAppResult
 import com.automateandroid.phone.matchContacts
+import com.automateandroid.phone.similarContacts
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Records what it was told to do in [log]. */
@@ -23,6 +24,7 @@ class FakePhone(private val contacts: List<PhoneEntry> = emptyList()) : PhoneCon
     override fun openAppInfo(app: InstalledApp) = log.add("info ${app.label}")
     override fun openOwnAppInfo() = log.add("own info")
     override suspend fun findContacts(name: String) = matchContacts(contacts, name)
+    override suspend fun findSimilarContacts(name: String) = similarContacts(contacts, name)
     override fun call(number: String) = log.add("call $number")
     override var canSendSms = true
     var smsResult = SmsResult.Sent

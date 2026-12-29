@@ -2,6 +2,7 @@ package com.automateandroid.home
 
 import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.simplified
+import com.automateandroid.phone.soundDistance
 
 /**
  * The apps meant by "open [name]". One app when the name fits it exactly, however it is spaced, as
@@ -15,6 +16,10 @@ fun appsNamed(apps: List<InstalledApp>, name: String): List<InstalledApp> {
     // "Google Maps" is only called "Maps" on the phone.
     return apps.filter { "google" + it.label.lettersOnly() == wanted }
 }
+
+/** The app that sounds most like [name], for when none matches. Only a guess, so do not open it. */
+fun similarApp(apps: List<InstalledApp>, name: String): InstalledApp? =
+    apps.mapNotNull { app -> soundDistance(name, app.label)?.let { app to it } }.minByOrNull { it.second }?.first
 
 private fun String.lettersOnly() = simplified().filter(Char::isLetterOrDigit)
 

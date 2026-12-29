@@ -153,7 +153,10 @@ private fun ActionCards(
 ) {
     when (card) {
         null -> Unit
-        is ActionCard.Choose -> Card(stringResource(R.string.which_one, card.command.who), onClose) {
+        is ActionCard.Choose -> Card(
+            stringResource(if (card.guesses) R.string.did_you_mean else R.string.which_one, card.command.who),
+            onClose,
+        ) {
             LazyColumn {
                 items(card.entries) { entry ->
                     Column(

@@ -128,7 +128,8 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
         val found = names.firstNotNullOfOrNull { appsNamed(apps.orEmpty(), it).ifEmpty { null } }
         when {
             // The search then shows the apps to pick from, or says that there are none.
-            found?.size != 1 -> query = names.first()
+            found == null -> query = names.firstNotNullOfOrNull { similarApp(apps.orEmpty(), it) }?.label ?: names.first()
+            found.size > 1 -> query = names.first()
             found.single() in blocked -> refused = found.single()
             else -> open(found.single())
         }

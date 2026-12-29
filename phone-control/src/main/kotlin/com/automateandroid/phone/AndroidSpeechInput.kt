@@ -18,7 +18,11 @@ import kotlinx.coroutines.flow.flowOn
 
 private const val DOWNLOAD_REQUEST_MILLIS = 60_000L
 
-class AndroidSpeechInput(context: Context) : SpeechInput {
+/** [namesToExpect] makes those names easier to recognise. They are given only to offline speech. */
+class AndroidSpeechInput(
+    context: Context,
+    private val namesToExpect: suspend () -> List<String> = { emptyList() },
+) : SpeechInput {
     private val context = context.applicationContext
 
     override val offlineAvailable get() = SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
@@ -27,6 +31,10 @@ class AndroidSpeechInput(context: Context) : SpeechInput {
         get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && offlineAvailable
 
     override fun listen(offline: Boolean): Flow<SpeechEvent> = callbackFlow {
+        val request = request()
+        if (offline && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            request.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(namesToExpect()))
+        }
         val recognizer = if (offline) {
             SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         } else {
@@ -55,7 +63,7 @@ class AndroidSpeechInput(context: Context) : SpeechInput {
             override fun onEndOfSpeech() = Unit
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
-        recognizer.startListening(request())
+        recognizer.startListening(request)
         awaitClose { recognizer.destroy() }
     }.flowOn(Dispatchers.Main.immediate) // The recognizer may only be used on the main thread.
 

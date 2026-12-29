@@ -39,6 +39,9 @@ interface PhoneControl {
     /** The numbers of every contact that matches [name]. Needs the contacts permission. */
     suspend fun findContacts(name: String): List<PhoneEntry>
 
+    /** Contacts whose names sound like [name], for when none matches. Only guesses, so let the user pick. */
+    suspend fun findSimilarContacts(name: String): List<PhoneEntry>
+
     /**
      * Calls [number] at once, so confirm with the user first. Without the phone permission it opens
      * the phone app with the number filled in instead.

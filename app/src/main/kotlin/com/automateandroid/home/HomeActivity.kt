@@ -24,7 +24,7 @@ class HomeActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val phone = AndroidPhoneControl(this)
-        val speech = AndroidSpeechInput(this)
+        val speech = AndroidSpeechInput(this, phone::namesToExpect)
         val claude = StoredClaudeSettings(applicationContext)
         setContent {
             val colors = if (isSystemInDarkTheme()) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)

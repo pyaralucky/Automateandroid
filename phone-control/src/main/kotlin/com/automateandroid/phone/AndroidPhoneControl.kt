@@ -33,6 +33,8 @@ import kotlinx.coroutines.withContext
 
 private val whatsAppPackages = listOf("com.whatsapp", "com.whatsapp.w4b")
 
+private const val MAX_NAMES = 500
+
 class AndroidPhoneControl(context: Context) : PhoneControl {
     private val context = context.applicationContext
     private val launcherApps = this.context.getSystemService(LauncherApps::class.java)
@@ -71,6 +73,17 @@ class AndroidPhoneControl(context: Context) : PhoneControl {
 
     override suspend fun findContacts(name: String): List<PhoneEntry> = withContext(Dispatchers.IO) {
         matchContacts(loadNumbers(), name)
+    }
+
+    override suspend fun findSimilarContacts(name: String): List<PhoneEntry> = withContext(Dispatchers.IO) {
+        similarContacts(loadNumbers(), name)
+    }
+
+    /** Names the user may say, to help offline speech. Empty until contacts access is allowed. */
+    suspend fun namesToExpect(): List<String> = withContext(Dispatchers.IO) {
+        val allowed = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        val contacts = if (allowed) loadNumbers().map { it.name }.distinct().take(MAX_NAMES) else emptyList()
+        contacts + loadApps().map { it.label }.distinct()
     }
 
     override fun call(number: String): Boolean {
