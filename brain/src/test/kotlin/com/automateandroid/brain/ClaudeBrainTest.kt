@@ -112,6 +112,8 @@ class ClaudeBrainTest {
             understood(*remind, "date" to "2027-01-05"),
         )
         assertNull(understood(*remind, "date" to "2026-12-28"))
+        val weekly = (understood(*remind, "date" to "2027-01-05", "repeat" to "weekly") as Remind).at as ReminderTime.Every
+        assertEquals(Repeat.Weekly to LocalDateTime.parse("2027-01-05T09:00"), weekly.repeat to weekly.next(LocalDateTime.parse("2026-12-29T10:00")))
         assertNull(understood(*remind))
         assertEquals(Agenda(1), understood("action" to "agenda", "date" to "2026-12-30"))
         assertNull(understood("action" to "agenda", "date" to "2026-12-28"))

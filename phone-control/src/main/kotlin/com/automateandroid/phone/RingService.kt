@@ -37,7 +37,7 @@ class RingService : Service() {
         // A second reminder takes over the sound, and the first one stays as a notification.
         finish(keep = true)
         current = this
-        val reminder = Reminder(intent.getLongExtra("id", 0), intent.getStringExtra("text").orEmpty(), intent.getLongExtra("time", 0))
+        val reminder = intent.reminder() ?: Reminder(0, "", 0)
         val notification = Reminders(applicationContext).notification(reminder, rings = true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(reminder.id.toInt(), notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
@@ -90,10 +90,7 @@ class RingService : Service() {
     companion object {
         /** False if the phone does not allow it now. */
         internal fun start(context: Context, reminder: Reminder): Boolean = try {
-            context.startForegroundService(
-                Intent(context, RingService::class.java)
-                    .putExtra("id", reminder.id).putExtra("text", reminder.text).putExtra("time", reminder.time),
-            )
+            context.startForegroundService(Intent(context, RingService::class.java).putReminder(reminder))
             true
         } catch (_: IllegalStateException) {
             false

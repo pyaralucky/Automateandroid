@@ -21,6 +21,9 @@ private const val RING_CHANNEL = "ringing_reminders"
 private const val SHOW = "com.automateandroid.SHOW_REMINDER"
 private const val SNOOZE = "com.automateandroid.SNOOZE_REMINDER"
 private const val STOP = "com.automateandroid.STOP_REMINDER"
+/** Opens the app to carry out the command of a reminder's button. */
+const val RUN_REMINDER_COMMAND = "com.automateandroid.RUN_COMMAND"
+
 private const val SNOOZE_MILLIS = 10 * 60 * 1000L
 
 /** Keeps the reminders on the phone and shows each one as a notification when its time comes. */
@@ -36,18 +39,16 @@ internal class Reminders(private val context: Context) {
 
     fun all(): List<Reminder> = try {
         val json = JSONArray(store.getString("reminders", null) ?: "[]")
-        List(json.length()) { index ->
-            json.getJSONObject(index).let { Reminder(it.getLong("id"), it.getString("text"), it.getLong("time")) }
-        }
+        List(json.length()) { json.getJSONObject(it).toReminder() }
     } catch (_: JSONException) {
         emptyList()
     }
 
-    fun add(text: String, time: Long) {
+    fun add(text: String, time: Long, repeat: Repeat? = null, buttons: List<ReminderButton> = emptyList(), group: String = "") {
         // Never used twice, so a reminder cannot replace the notification of an earlier one.
         val id = store.getLong("next_id", 1)
         store.edit().putLong("next_id", id + 1).apply()
-        val reminder = Reminder(id, text, time)
+        val reminder = Reminder(id, text, time, repeat, buttons, group)
         save(all() + reminder)
         schedule(reminder)
     }
@@ -68,17 +69,24 @@ internal class Reminders(private val context: Context) {
 
     fun show(id: Long) {
         val reminder = all().find { it.id == id } ?: return
+        val next = if (reminder.repeat == null) null else reminder.after(maxOf(System.currentTimeMillis(), reminder.time))?.let { reminder.copy(time = it) }
         // It stays in the list if it cannot be shown, so that it is not lost.
-        if (!canShow()) return
-        if (!ringAloud || !RingService.start(context, reminder)) {
-            notifications.notify(id.toInt(), notification(reminder, rings = false))
-        }
-        save(all().filter { it.id != id })
+        if (!canShow() && next == null) return
+        if (canShow()) present(reminder)
+        save(all().filter { it.id != id } + listOfNotNull(next))
+        if (next != null) schedule(next)
     }
 
-    fun snooze(id: Long, text: String) {
-        stop(id)
-        add(text, System.currentTimeMillis() + SNOOZE_MILLIS)
+    private fun present(reminder: Reminder) {
+        if (!ringAloud || !RingService.start(context, reminder)) {
+            notifications.notify(reminder.id.toInt(), notification(reminder, rings = false))
+        }
+    }
+
+    /** Shows [reminder] once more. One that repeats also goes on as before. */
+    fun snooze(reminder: Reminder) {
+        stop(reminder.id)
+        add(reminder.text, System.currentTimeMillis() + SNOOZE_MILLIS, buttons = reminder.buttons)
     }
 
     fun stop(id: Long) {
@@ -102,7 +110,7 @@ internal class Reminders(private val context: Context) {
         val snooze = Notification.Action.Builder(
             null,
             context.getString(R.string.snooze),
-            broadcast(SNOOZE, reminder.id, reminder.text),
+            broadcast(SNOOZE, reminder.id, reminder),
         ).build()
         return Notification.Builder(context, channel.id)
             .setSmallIcon(R.drawable.ic_reminder)
@@ -123,6 +131,12 @@ internal class Reminders(private val context: Context) {
                 // Otherwise the phone may hold it back for ten seconds.
                 if (ringing) setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             }
+            // A notification has room for three buttons, so the later ones may be left out.
+            .apply {
+                reminder.buttons.forEachIndexed { place, button ->
+                    addAction(Notification.Action.Builder(null, button.label, run(reminder.id, place, button.command)).build())
+                }
+            }
             .addAction(snooze)
             .build()
     }
@@ -138,24 +152,53 @@ internal class Reminders(private val context: Context) {
     }
 
     private fun save(reminders: List<Reminder>) {
-        val json = JSONArray(
-            reminders.sortedBy { it.time }.map { JSONObject().put("id", it.id).put("text", it.text).put("time", it.time) },
-        )
+        val json = JSONArray(reminders.sortedBy { it.time }.map { it.toJson() })
         store.edit().putString("reminders", json.toString()).apply()
     }
 
     /** The address makes the request for each reminder a different one. */
-    private fun broadcast(action: String, id: Long, text: String? = null): PendingIntent = PendingIntent.getBroadcast(
+    private fun broadcast(action: String, id: Long, reminder: Reminder? = null): PendingIntent = PendingIntent.getBroadcast(
         context,
         0,
-        Intent(action, Uri.parse("reminder:$id"), context, ReminderReceiver::class.java).putExtra("text", text),
+        Intent(action, Uri.parse("reminder:$id"), context, ReminderReceiver::class.java).putExtra("reminder", reminder?.toJson()?.toString()),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
+
+    private fun run(id: Long, place: Int, command: String): PendingIntent? =
+        context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+            it.setAction(RUN_REMINDER_COMMAND).putExtra("command", command).putExtra("id", id)
+            // The number makes the request for each button a different one.
+            val number = (id * 10 + place).toInt()
+            PendingIntent.getActivity(context, number, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        }
 
     private fun openApp(): PendingIntent? = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
         PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE)
     }
 }
+
+private fun Reminder.toJson(): JSONObject = JSONObject()
+    .put("id", id).put("text", text).put("time", time).put("start", start).put("group", group)
+    .put("repeat", repeat?.name)
+    .put("buttons", JSONArray(buttons.map { JSONObject().put("label", it.label).put("command", it.command) }))
+
+/** Ones saved by an older version have only the first three fields. */
+private fun JSONObject.toReminder(): Reminder {
+    val buttons = optJSONArray("buttons") ?: JSONArray()
+    return Reminder(
+        getLong("id"),
+        getString("text"),
+        getLong("time"),
+        Repeat.entries.find { it.name == optString("repeat") },
+        List(buttons.length()) { place -> buttons.getJSONObject(place).let { ReminderButton(it.getString("label"), it.getString("command")) } },
+        optString("group"),
+        optLong("start", getLong("time")),
+    )
+}
+
+internal fun Intent.putReminder(reminder: Reminder): Intent = putExtra("reminder", reminder.toJson().toString())
+
+internal fun Intent.reminder(): Reminder? = getStringExtra("reminder")?.let { JSONObject(it).toReminder() }
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -163,7 +206,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val id = intent.data?.schemeSpecificPart?.toLongOrNull()
         when (intent.action) {
             SHOW -> if (id != null) reminders.show(id)
-            SNOOZE -> if (id != null) reminders.snooze(id, intent.getStringExtra("text").orEmpty())
+            SNOOZE -> intent.reminder()?.let(reminders::snooze)
             STOP -> if (id != null) reminders.stop(id)
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> reminders.scheduleAll()
         }

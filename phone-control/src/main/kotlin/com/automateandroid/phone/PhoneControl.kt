@@ -3,7 +3,10 @@ package com.automateandroid.phone
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
 
 /** One icon in the app list. [profile] separates a normal app from its work or cloned copy. */
@@ -17,7 +20,50 @@ data class InstalledApp(
 /** [Unknown] means the network has not answered, so the message may or may not have been sent. */
 enum class SmsResult { Sent, Failed, Unknown }
 
-data class Reminder(val id: Long, val text: String, val time: Long)
+enum class Repeat { Daily, Weekdays, Weekly, Monthly, Yearly }
+
+/** A button on a reminder. It opens this app with [command], which still asks before it calls or sends anything. */
+data class ReminderButton(val label: String, val command: String)
+
+/**
+ * [time] is when it shows next. A repeating one is counted from [start], so that one for the 31st
+ * comes back to the 31st after a shorter month. [group] names the list it was made from, if any.
+ */
+data class Reminder(
+    val id: Long,
+    val text: String,
+    val time: Long,
+    val repeat: Repeat? = null,
+    val buttons: List<ReminderButton> = emptyList(),
+    val group: String = "",
+    val start: Long = time,
+) {
+    /** The first time it shows after [moment], or null if there is none. */
+    fun after(moment: Long): Long? {
+        if (time > moment) return time
+        val zone = ZoneId.systemDefault()
+        val first = Instant.ofEpochMilli(start).atZone(zone)
+        val times = generateSequence(1L) { it + 1 }.map {
+            when (repeat) {
+                Repeat.Daily, Repeat.Weekdays -> first.plusDays(it)
+                Repeat.Weekly -> first.plusWeeks(it)
+                Repeat.Monthly -> first.plusMonths(it)
+                Repeat.Yearly -> first.plusYears(it)
+                null -> null
+            }
+        }
+        return times.firstOrNull { next ->
+            next == null || next.toInstant().toEpochMilli() > moment && (repeat != Repeat.Weekdays || next.dayOfWeek < DayOfWeek.SATURDAY)
+        }?.toInstant()?.toEpochMilli()
+    }
+
+    /** When it shows on [day], or null if it does not. */
+    fun timeOn(day: LocalDate): Long? {
+        val zone = ZoneId.systemDefault()
+        return after(day.atStartOfDay(zone).toInstant().toEpochMilli() - 1)
+            ?.takeIf { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() == day }
+    }
+}
 
 /** [start] is null for an event that lasts all day. */
 data class CalendarEvent(val title: String, val start: Long?, val place: String = "")
@@ -141,9 +187,18 @@ interface PhoneControl {
     fun reminders(): List<Reminder>
 
     /** Shows [text] as a notification at [time], in milliseconds since 1970. Also works after a restart. */
-    fun addReminder(text: String, time: Long)
+    fun addReminder(
+        text: String,
+        time: Long,
+        repeat: Repeat? = null,
+        buttons: List<ReminderButton> = emptyList(),
+        group: String = "",
+    )
 
     fun deleteReminder(id: Long)
+
+    /** Takes away the sound and the notification of a reminder that the user has dealt with. */
+    fun closeReminder(id: Long)
 
     /** Reminders ring with the alarm sound and volume, also when the phone is on silent or vibrate. */
     var remindersRing: Boolean

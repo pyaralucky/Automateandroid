@@ -70,9 +70,12 @@ import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.Speaker
 import com.automateandroid.phone.SpeechInput
+import com.automateandroid.plan.Birthdays
+import com.automateandroid.plan.BirthdaysCard
 import com.automateandroid.plan.day
 import com.automateandroid.plan.dayAndTime
 import com.automateandroid.plan.rememberPlans
+import com.automateandroid.plan.repeat
 import com.automateandroid.voice.SpokenCard
 import com.automateandroid.voice.StoredVoiceSettings
 import com.automateandroid.voice.VoiceSettingsCard
@@ -84,6 +87,9 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Date
 
+/** A tap on a button of the reminder [id]. Each tap is a new one, also for the same command. */
+class ReminderRequest(val id: Long, val command: String)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
@@ -93,6 +99,7 @@ fun HomeScreen(
     homePresses: Int,
     listenRequests: Int = 0,
     speaker: Speaker = Speaker.Silent,
+    fromReminder: ReminderRequest? = null,
 ) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -124,6 +131,8 @@ fun HomeScreen(
     var editingPeople by remember { mutableStateOf(false) }
     val places = remember { Places(context) }
     var editingPlaces by remember { mutableStateOf(false) }
+    val birthdays = remember { Birthdays(context) }
+    var editingBirthdays by remember { mutableStateOf(false) }
     val ready = remember { ReadyMessages(context) }
     var editingReady by remember { mutableStateOf(false) }
     val act = rememberPersonActions(
@@ -307,6 +316,7 @@ fun HomeScreen(
         editingPeople = false
         editingPlaces = false
         editingReady = false
+        editingBirthdays = false
         settingUpClaude = false
         settingUpVoice = false
         showingRecent = false
@@ -322,6 +332,16 @@ fun HomeScreen(
         if (listenRequests > 0) {
             // The phone gives the microphone only to an app that is on the screen.
             lifecycle.withResumed { listen() }
+        }
+    }
+    LaunchedEffect(fromReminder) {
+        if (fromReminder == null) return@LaunchedEffect
+        phone.closeReminder(fromReminder.id)
+        // Only calls and messages, which the user still has to confirm or send.
+        val command = PhoneRules.understand(fromReminder.command) as? PersonCommand ?: return@LaunchedEffect
+        lifecycle.withResumed {
+            talk.commandWasTyped()
+            run(listOf(command), words = null)
         }
     }
     LaunchedEffect(homePresses, query) { list.scrollToItem(0) }
@@ -345,6 +365,9 @@ fun HomeScreen(
     if (editingPeople) PeopleCard(people, onClose = { editingPeople = false })
     if (editingPlaces) PlacesCard(places, onClose = { editingPlaces = false })
     if (editingReady) ReadyMessagesCard(ready, onClose = { editingReady = false })
+    if (editingBirthdays) {
+        BirthdaysCard(birthdays, onSaved = { plans.setBirthdays(birthdays.all) }, onClose = { editingBirthdays = false })
+    }
     if (editingBlocked) BlockedAppsCard(apps.orEmpty(), blocked, onClose = { editingBlocked = false })
 
     if (showingSettings) {
@@ -353,6 +376,7 @@ fun HomeScreen(
                 R.string.family to { editingPeople = true },
                 R.string.places to { editingPlaces = true },
                 R.string.ready to { editingReady = true },
+                R.string.birthdays to { editingBirthdays = true },
                 R.string.reminders to plans.showReminders,
                 R.string.voice to { settingUpVoice = true },
                 R.string.open_from_any_app to { showingShortcuts = true },
@@ -441,7 +465,7 @@ private fun Command.suggestion(context: Context) = when (this) {
     is Sms -> context.getString(R.string.suggest_sms, who)
     is WhatsApp -> context.getString(R.string.suggest_whatsapp, who)
     is OpenApp -> context.getString(R.string.suggest_open, name)
-    is Remind -> at?.next(LocalDateTime.now())?.let { context.getString(R.string.suggest_remind_at, context.dayAndTime(it), what) }
+    is Remind -> at?.next(LocalDateTime.now())?.let { context.getString(R.string.suggest_remind_at, context.dayAndTime(it, at?.repeat()), what) }
         ?: context.getString(R.string.suggest_remind, what)
     is Agenda -> context.getString(R.string.suggest_agenda, context.day(LocalDate.now().plusDays(daysAhead.toLong())))
     is Navigate -> context.getString(R.string.suggest_navigate, place)

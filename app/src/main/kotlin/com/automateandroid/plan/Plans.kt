@@ -19,16 +19,24 @@ import androidx.compose.ui.platform.LocalContext
 import com.automateandroid.R
 import com.automateandroid.brain.Agenda
 import com.automateandroid.brain.Answers
+import com.automateandroid.brain.Call
+import com.automateandroid.brain.Day
+import com.automateandroid.brain.PhoneRules
 import com.automateandroid.brain.Remind
 import com.automateandroid.brain.ReminderTime
+import com.automateandroid.brain.Sms
+import com.automateandroid.brain.WhatsApp
 import com.automateandroid.phone.CalendarEvent
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.Reminder
+import com.automateandroid.phone.ReminderButton
+import com.automateandroid.phone.Repeat
 import com.automateandroid.voice.SpokenCard
 import com.automateandroid.voice.Talk
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Date
@@ -47,7 +55,13 @@ sealed interface PlanCard {
     data class Day(val date: LocalDate, val reminders: List<Reminder>, val events: List<CalendarEvent>?) : PlanCard
 }
 
-class Plans(val remind: (Remind) -> Unit, val show: (Agenda) -> Unit, val showReminders: () -> Unit)
+class Plans(
+    val remind: (Remind) -> Unit,
+    val show: (Agenda) -> Unit,
+    val showReminders: () -> Unit,
+    /** Makes a yearly reminder for each of these, in place of those made before. */
+    val setBirthdays: (List<Birthday>) -> Unit,
+)
 
 /** Shows the cards for reminders and the day's plans. [homePresses] going up closes any card. */
 @Composable
@@ -72,10 +86,7 @@ fun rememberPlans(
         talk.say(message)
     }
 
-    fun save(what: String, time: LocalDateTime) {
-        phone.addReminder(what, time.millis())
-        onChanged()
-        tell(context.getString(R.string.reminder_set, context.dayAndTime(time), what))
+    fun checkNotifications() {
         when {
             phone.canShowReminders() -> Unit
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -83,6 +94,24 @@ fun rememberPlans(
                 askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             else -> card = PlanCard.NotificationsOff
         }
+    }
+
+    fun save(what: String, time: LocalDateTime, repeat: Repeat? = null) {
+        phone.addReminder(what, time.millis(), repeat, context.buttonsFor(what))
+        onChanged()
+        tell(context.getString(R.string.reminder_set, context.dayAndTime(time, repeat), what))
+        checkNotifications()
+    }
+
+    fun setBirthdays(birthdays: List<Birthday>) {
+        phone.reminders().filter { it.group == BIRTHDAYS }.forEach { phone.deleteReminder(it.id) }
+        val now = LocalDateTime.now()
+        birthdays.forEach {
+            val time = ReminderTime.Clock(LocalTime.of(9, 0), halfKnown = true, Day.Date(it.date)).next(now) ?: return@forEach
+            phone.addReminder(it.reminderText(context), time.millis(), Repeat.Yearly, it.buttons(context), BIRTHDAYS)
+        }
+        onChanged()
+        if (birthdays.isNotEmpty()) checkNotifications()
     }
 
     fun remind(command: Remind) {
@@ -95,14 +124,14 @@ fun rememberPlans(
         if (time == null) {
             tell(context.getString(R.string.reminder_passed))
         } else {
-            save(command.what, time)
+            save(command.what, time, at.repeat())
         }
     }
 
     fun showDay(agenda: Agenda, calendarAllowed: Boolean) {
         scope.launch {
             val date = LocalDate.now().plusDays(agenda.daysAhead.toLong())
-            val reminders = phone.reminders().filter { it.time.local().toLocalDate() == date }
+            val reminders = phone.reminders().mapNotNull { reminder -> reminder.timeOn(date)?.let { reminder.copy(time = it) } }
             card = PlanCard.Day(date, reminders, if (calendarAllowed) phone.calendarEvents(date) else null)
         }
     }
@@ -174,7 +203,16 @@ fun rememberPlans(
         },
         onClose = { card = null },
     )
-    return Plans(::remind, ::show, ::showReminders)
+    return Plans(::remind, ::show, ::showReminders, ::setBirthdays)
+}
+
+internal fun ReminderTime.repeat(): Repeat? = (this as? ReminderTime.Every)?.let { Repeat.valueOf(it.repeat.name) }
+
+/** "Call my mother" gets a button that does it. The user still confirms the call or taps send. */
+private fun Context.buttonsFor(what: String): List<ReminderButton> = when (PhoneRules.understand(what)) {
+    is Call -> listOf(ReminderButton(getString(R.string.call_now), what))
+    is Sms, is WhatsApp -> listOf(ReminderButton(getString(R.string.message), what))
+    else -> emptyList()
 }
 
 /** [time] is null when the user no longer wants the reminder. */
@@ -222,3 +260,17 @@ internal fun Context.day(date: LocalDate): String = when (date) {
 }
 
 internal fun Context.dayAndTime(time: LocalDateTime) = getString(R.string.day_and_time, day(time.toLocalDate()), clock(time.millis()))
+
+/** "Every Sunday, 7:00 pm" for one that repeats. */
+internal fun Context.dayAndTime(time: LocalDateTime, repeat: Repeat?): String {
+    fun date(pattern: String) = time.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), pattern)))
+    val day = when (repeat) {
+        null -> return dayAndTime(time)
+        Repeat.Daily -> getString(R.string.every_day)
+        Repeat.Weekdays -> getString(R.string.every_weekday)
+        Repeat.Weekly -> getString(R.string.every, date("EEEE"))
+        Repeat.Monthly -> getString(R.string.every_month, time.dayOfMonth)
+        Repeat.Yearly -> getString(R.string.every, date("dMMMM"))
+    }
+    return getString(R.string.day_and_time, day, clock(time.millis()))
+}

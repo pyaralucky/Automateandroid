@@ -7,12 +7,13 @@ import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.MonthDay
 import java.time.temporal.ChronoUnit
 
 /** Checks what Claude sent back. Only a complete action from the fixed list gets through. */
 internal object ClaudeAnswer {
     val actions = listOf("call", "sms", "whatsapp", "open_app", "alarm", "remind", "agenda", "navigate", "control", "none")
-    val fields = listOf("action", "who", "message", "what", "app", "date", "time", "place", "reason")
+    val fields = listOf("action", "who", "message", "what", "app", "date", "time", "place", "repeat", "reason")
     private val json = ObjectMapper()
 
     fun read(text: String, now: LocalDateTime): Answer {
@@ -57,7 +58,13 @@ internal object ClaudeAnswer {
     private fun JsonNode.remind(now: LocalDateTime): Remind? {
         val moment = moment() ?: return null
         val what = field("what")
-        return if (what.isEmpty() || moment <= now) null else Remind(what, ReminderTime.Exactly(moment))
+        return if (what.isEmpty() || moment <= now) null else Remind(what, repeating(moment) ?: ReminderTime.Exactly(moment))
+    }
+
+    private fun JsonNode.repeating(first: LocalDateTime): ReminderTime.Every? {
+        val repeat = Repeat.entries.find { it.name.equals(field("repeat"), ignoreCase = true) } ?: return null
+        val day = Day.Date(MonthDay.from(first)).takeIf { repeat != Repeat.Daily && repeat != Repeat.Weekdays }
+        return ReminderTime.Every(repeat, ReminderTime.Clock(first.toLocalTime(), true, day))
     }
 
     private fun JsonNode.agenda(now: LocalDateTime): Agenda? {

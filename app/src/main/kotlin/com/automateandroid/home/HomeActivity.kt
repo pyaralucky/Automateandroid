@@ -10,12 +10,14 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.automateandroid.look.JarvisTheme
 import com.automateandroid.claude.StoredClaudeSettings
 import com.automateandroid.phone.AndroidPhoneControl
 import com.automateandroid.phone.AndroidSpeaker
 import com.automateandroid.phone.AndroidSpeechInput
+import com.automateandroid.phone.RUN_REMINDER_COMMAND
 
 class HomeActivity : ComponentActivity() {
     private val phone by lazy { AndroidPhoneControl(this) }
@@ -28,6 +30,8 @@ class HomeActivity : ComponentActivity() {
     /** Goes up each time the app is opened to listen, by the assistant shortcut or the Quick Settings button. */
     private var listenRequests by mutableIntStateOf(0)
 
+    private var fromReminder by mutableStateOf<ReminderRequest?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // The look is always dark, so the clock and battery at the top are always light.
@@ -36,8 +40,9 @@ class HomeActivity : ComponentActivity() {
         val claude = StoredClaudeSettings(applicationContext)
         // Not again when the phone only rebuilds the screen, for example after turning it.
         if (savedInstanceState == null && intent.asksToListen()) listenRequests++
+        if (savedInstanceState == null) fromReminder = intent.reminderRequest()
         setContent {
-            JarvisTheme { HomeScreen(phone, speech, claude, homePresses, listenRequests, speaker) }
+            JarvisTheme { HomeScreen(phone, speech, claude, homePresses, listenRequests, speaker, fromReminder) }
         }
     }
 
@@ -61,7 +66,11 @@ class HomeActivity : ComponentActivity() {
         super.onNewIntent(intent)
         homePresses++
         if (intent.asksToListen()) listenRequests++
+        fromReminder = intent.reminderRequest()
     }
+
+    private fun Intent.reminderRequest(): ReminderRequest? =
+        if (action == RUN_REMINDER_COMMAND) ReminderRequest(getLongExtra("id", 0), getStringExtra("command").orEmpty()) else null
 
     private fun Intent.asksToListen() = action == Intent.ACTION_ASSIST || action == ACTION_LISTEN
 

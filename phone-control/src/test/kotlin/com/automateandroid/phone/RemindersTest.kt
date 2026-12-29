@@ -5,11 +5,17 @@ import android.app.AlarmManager
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Looper
 import android.os.Vibrator
 import androidx.test.core.app.ApplicationProvider
 import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,7 +44,7 @@ class RemindersTest {
     private fun receive(intent: Intent) = ReminderReceiver().onReceive(app, intent)
 
     /** What the phone does when the time has come. */
-    private fun ring() = receive(shadowOf(alarms.scheduledAlarms.first().operation).savedIntent)
+    private fun ring(alarm: ShadowAlarmManager.ScheduledAlarm = alarms.scheduledAlarms.first()) = receive(shadowOf(alarm.operation).savedIntent)
 
     @Test fun `each reminder gets its own exact alarm and is shown once`() {
         phone.addReminder("call Ravi", later)
@@ -50,6 +56,59 @@ class RemindersTest {
         assertEquals(listOf("pay rent"), phone.reminders().map { it.text })
         ring()
         assertEquals(1, notifications.allNotifications.size)
+    }
+
+    private fun day(text: String) = LocalDateTime.parse(text).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    @Test fun `a repeating reminder comes back, also when it could not be shown`() {
+        phone.addReminder("walk", later, Repeat.Daily)
+        ring()
+        assertEquals("walk", notifications.allNotifications.single().extras.getString(Notification.EXTRA_TITLE))
+        val next = phone.reminders().single()
+        assertTrue(next.time > later)
+        assertEquals(next.time, alarms.scheduledAlarms.last().triggerAtMs)
+        notifications.setNotificationsEnabled(false)
+        ring()
+        assertEquals(1, phone.reminders().size)
+        receive(shadowOf(notifications.allNotifications.single().actions.single().actionIntent).savedIntent)
+        assertEquals(listOf(null, Repeat.Daily), phone.reminders().map { it.repeat })
+    }
+
+    @Test fun `each kind of repeat keeps its day`() {
+        fun after(start: String, repeat: Repeat?, moment: String) =
+            Reminder(1, "x", day(start), repeat).after(day(moment))?.let { LocalDateTime.ofInstant(Instant.ofEpochMilli(it), ZoneId.systemDefault()).toString() }
+        assertEquals("2027-01-01T09:00", after("2027-01-01T09:00", null, "2026-12-29T09:00"))
+        assertEquals(null, after("2027-01-01T09:00", null, "2027-01-01T09:00"))
+        assertEquals("2027-01-02T09:00", after("2027-01-01T09:00", Repeat.Daily, "2027-01-01T09:00"))
+        assertEquals("2027-01-04T09:00", after("2027-01-01T09:00", Repeat.Weekdays, "2027-01-01T09:00"))
+        assertEquals("2027-01-15T09:00", after("2027-01-01T09:00", Repeat.Weekly, "2027-01-08T10:00"))
+        assertEquals("2027-02-28T09:00", after("2027-01-31T09:00", Repeat.Monthly, "2027-01-31T09:00"))
+        assertEquals("2027-03-31T09:00", after("2027-01-31T09:00", Repeat.Monthly, "2027-02-28T09:00"))
+        assertEquals("2032-02-29T09:00", after("2028-02-29T09:00", Repeat.Yearly, "2031-03-01T09:00"))
+        val weekly = Reminder(1, "x", day("2027-01-01T09:00"), Repeat.Weekly)
+        assertEquals(day("2027-01-08T09:00"), weekly.timeOn(LocalDate.parse("2027-01-08")))
+        assertEquals(null, weekly.timeOn(LocalDate.parse("2027-01-07")))
+    }
+
+    @Test fun `its buttons open the app with their command, also after ten minutes`() {
+        val launcher = ComponentName(app, "Main")
+        shadowOf(app.packageManager).addActivityIfNotPresent(launcher)
+        shadowOf(app.packageManager).addIntentFilterForActivity(launcher, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        phone.addReminder("call Ravi", later, buttons = listOf(ReminderButton("Call", "call Ravi"), ReminderButton("Wish", "whatsapp Ravi: hi")))
+        repeat(2) {
+            ring(alarms.scheduledAlarms.last())
+            val actions = notifications.allNotifications.single().actions
+            assertEquals(listOf("Call", "Wish", "In 10 minutes"), actions.map { it.title.toString() })
+            val opened = actions.take(2).map { shadowOf(it.actionIntent).savedIntent }
+            assertEquals(listOf("call Ravi", "whatsapp Ravi: hi"), opened.map { it.getStringExtra("command") })
+            assertTrue(opened.all { it.action == RUN_REMINDER_COMMAND && it.component == launcher })
+            receive(shadowOf(actions.last().actionIntent).savedIntent)
+        }
+    }
+
+    @Test fun `reminders saved by an older version are kept`() {
+        app.getSharedPreferences("reminders", 0).edit().putString("reminders", """[{"id":1,"text":"pay rent","time":$later}]""").commit()
+        assertEquals(listOf(Reminder(1, "pay rent", later)), phone.reminders())
     }
 
     @Test fun `a deleted reminder does not ring`() {

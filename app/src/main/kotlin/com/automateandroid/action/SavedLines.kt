@@ -60,6 +60,7 @@ fun SavedLinesCard(
     @StringRes example: Int,
     @StringRes problem: Int,
     onClose: () -> Unit,
+    onSaved: () -> Unit = {},
 ) {
     var list by remember { mutableStateOf(lines.text) }
     var unclear by remember { mutableStateOf(emptyList<String>()) }
@@ -89,7 +90,10 @@ fun SavedLinesCard(
         confirmButton = {
             Button({
                 unclear = lines.save(list)
-                if (unclear.isEmpty()) onClose()
+                if (unclear.isEmpty()) {
+                    onClose()
+                    onSaved()
+                }
             }) { Text(stringResource(R.string.save_list)) }
         },
         dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },

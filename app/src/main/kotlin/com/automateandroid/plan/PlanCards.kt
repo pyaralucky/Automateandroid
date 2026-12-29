@@ -79,8 +79,9 @@ internal fun PlanCards(
             if (card.all.isEmpty()) Text(stringResource(R.string.no_reminders))
             card.all.forEach { reminder ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Item(context.dayAndTime(reminder.time.local()), reminder.text, Modifier.weight(1f))
-                    TextButton({ onDelete(reminder) }) { Text(stringResource(R.string.delete)) }
+                    Item(context.dayAndTime(reminder.time.local(), reminder.repeat), reminder.text, Modifier.weight(1f))
+                    // Birthdays are changed in their own list, which would bring them back.
+                    if (reminder.group.isEmpty()) TextButton({ onDelete(reminder) }) { Text(stringResource(R.string.delete)) }
                 }
             }
         }

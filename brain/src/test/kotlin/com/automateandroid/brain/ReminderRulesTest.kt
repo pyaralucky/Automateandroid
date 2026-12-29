@@ -1,6 +1,7 @@
 package com.automateandroid.brain
 
 import java.time.LocalDateTime
+import java.time.MonthDay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -43,6 +44,35 @@ class ReminderRulesTest {
         check("remind me to buy milk at 12 tonight", "buy milk", "2026-12-30T00:00")
     }
 
+    @Test fun `dates`() {
+        for (day in listOf("5 January", "January 5th", "the 5th of Jan", "the 5th")) check("remind me to pay rent on $day", "pay rent", "2027-01-05T09:00")
+        check("remind me to pay rent on 5 January at 6:30 pm", "pay rent", "2027-01-05T18:30")
+        check("remind me to pay rent on the 31st at 6 pm", "pay rent", "2026-12-31T18:00")
+        assertEquals(MonthDay.of(3, 5), Answers.date("5/3/1990"))
+        for (text in listOf("5 March", "5th March 1990", "Mar 5, 1990")) assertEquals(text, MonthDay.of(3, 5), Answers.date(text))
+        for (text in listOf("30 February", "31/13", "the 5th", "soon", "5")) assertNull(text, Answers.date(text))
+    }
+
+    private fun repeats(text: String, what: String, repeat: Repeat, first: String) {
+        check(text, what, first)
+        assertEquals(text, repeat, ((PhoneRules.understand(text) as Remind).at as ReminderTime.Every).repeat)
+    }
+
+    @Test fun `reminders that repeat`() {
+        for (text in listOf(
+            "remind me to call my mother every Sunday at 7 pm", "remind me every Sunday at 7 pm to call my mother",
+            "remind me to call my mother on Sundays at 7", "remind me to call my mother at 7 pm each Sunday",
+        )) repeats(text, "call my mother", Repeat.Weekly, "2027-01-03T19:00".takeUnless { text.endsWith("at 7") } ?: "2027-01-03T07:00")
+        repeats("remind me to walk every day at 8", "walk", Repeat.Daily, "2026-12-30T08:00")
+        repeats("remind me to walk every evening", "walk", Repeat.Daily, "2026-12-29T18:00")
+        repeats("remind me to walk daily", "walk", Repeat.Daily, "2026-12-30T09:00")
+        repeats("remind me to walk every weekday at 9 am", "walk", Repeat.Weekdays, "2026-12-30T09:00")
+        repeats("remind me to pay rent every month on the 5th", "pay rent", Repeat.Monthly, "2027-01-05T09:00")
+        repeats("remind me to renew the policy every year on 12 March", "renew the policy", Repeat.Yearly, "2027-03-12T09:00")
+        val friday = LocalDateTime.parse("2027-01-01T10:00:00")
+        assertEquals("2027-01-04T09:00", (PhoneRules.understand("remind me to walk every weekday at 9 am") as Remind).at?.next(friday).toString())
+    }
+
     @Test fun `numbers and days inside the reminder stay there`() {
         check("remind me to buy 5 apples at 6 pm", "buy 5 apples", "2026-12-29T18:00")
         check("remind me to buy 5 tomorrow", "buy 5", "2026-12-30T09:00")
@@ -53,7 +83,8 @@ class ReminderRulesTest {
 
     @Test fun `a missing or unknown time is not guessed`() {
         check("remind me to call Ravi", "call Ravi", null)
-        check("remind me to call Ravi on 5 January", "call Ravi on 5 January", null)
+        check("remind me to call Ravi on 32 January", "call Ravi on 32 January", null)
+        check("remind me to drink water every 2 hours", "drink water every 2 hours", null)
         check("remind me to call Ravi at 25:00", "call Ravi at 25:00", null)
         assertNull(PhoneRules.understand("remind me"))
         check("remind me to call Ravi today at 9 am", "call Ravi", null)

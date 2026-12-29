@@ -27,7 +27,7 @@ Actions, and the fields each one uses:
 - sms, whatsapp: who, and message if the user gave one
 - open_app: app
 - alarm: date and time of the moment it should ring
-- remind: what, and date and time of the moment to remind the user
+- remind: what, and date and time of the moment to remind the user; for a reminder that repeats, the first moment, and repeat as daily, weekdays, weekly, monthly or yearly
 - agenda: date of the day whose plans the user wants to see, from today to six days ahead
 - navigate: place
 - control: what

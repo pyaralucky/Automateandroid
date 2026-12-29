@@ -1,5 +1,7 @@
 package com.automateandroid.brain
 
+import java.time.MonthDay
+
 /** Understands short answers to a question that Jarvis asked. [options] are ways one answer could have been heard, best first. */
 object Answers {
     private val yes = rule(
@@ -38,6 +40,9 @@ object Answers {
     /** "At 5 pm", "in 10 minutes" or "tomorrow morning". */
     fun time(options: List<String>): ReminderTime? =
         options.firstNotNullOfOrNull { ReminderRules.time(it.tidy()) ?: ReminderRules.time("at " + it.tidy()) }
+
+    /** A date as people write it, such as "5 March 1990" or "5/3". The year does not matter. */
+    fun date(text: String): MonthDay? = ReminderRules.date(text)
 
     private fun verdict(option: String): Boolean? = option.tidy().let {
         when {
