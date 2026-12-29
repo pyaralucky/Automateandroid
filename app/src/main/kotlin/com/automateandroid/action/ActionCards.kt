@@ -60,13 +60,14 @@ private data class AgreedSms(val entry: PhoneEntry, val text: String)
 @Composable
 fun rememberPersonActions(
     phone: PhoneControl,
+    people: People,
     talk: Talk,
     homePresses: Int,
     onAskClaude: (() -> Unit)?,
 ): (options: List<PersonCommand>) -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val flow = remember(phone) { ActionFlow(phone) }
+    val flow = remember(phone) { ActionFlow(phone, people) }
     var waitingOptions by remember { mutableStateOf<List<PersonCommand>?>(null) }
     var agreedNumber by remember { mutableStateOf<String?>(null) }
     var agreedSms by remember { mutableStateOf<AgreedSms?>(null) }

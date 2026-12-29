@@ -38,6 +38,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.withResumed
 import com.automateandroid.R
+import com.automateandroid.action.People
+import com.automateandroid.action.PeopleCard
 import com.automateandroid.action.rememberPersonActions
 import com.automateandroid.brain.Agenda
 import com.automateandroid.brain.Call
@@ -114,8 +116,11 @@ fun HomeScreen(
     var spokenWords by remember { mutableStateOf<String?>(null) }
     var askAgain by remember { mutableStateOf<((String) -> Unit)?>(null) }
     val talk = rememberTalk(speech, speaker, voice)
+    val people = remember { People(context) }
+    var editingPeople by remember { mutableStateOf(false) }
     val act = rememberPersonActions(
         phone,
+        people,
         talk,
         homePresses,
         onAskClaude = spokenWords?.takeIf { claude.hasKey }?.let { words -> { askAgain?.invoke(words) } },
@@ -290,6 +295,7 @@ fun HomeScreen(
     LaunchedEffect(homePresses) {
         refused = null
         editingBlocked = false
+        editingPeople = false
         settingUpClaude = false
         settingUpVoice = false
         showingRecent = false
@@ -325,11 +331,13 @@ fun HomeScreen(
     if (showingRecent) RecentCommandsCard(recent, onClose = { showingRecent = false })
     if (settingUpVoice) VoiceSettingsCard(voice, speech, onClose = { settingUpVoice = false })
     if (settingUpClaude) ClaudeSettingsCard(claude, onClose = { settingUpClaude = false })
+    if (editingPeople) PeopleCard(people, onClose = { editingPeople = false })
     if (editingBlocked) BlockedAppsCard(apps.orEmpty(), blocked, onClose = { editingBlocked = false })
 
     if (showingSettings) {
         SettingsScreen(
             listOf(
+                R.string.family to { editingPeople = true },
                 R.string.reminders to plans.showReminders,
                 R.string.voice to { settingUpVoice = true },
                 R.string.open_from_any_app to { showingShortcuts = true },

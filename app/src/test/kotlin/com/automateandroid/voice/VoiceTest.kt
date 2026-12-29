@@ -286,6 +286,7 @@ class VoiceTest {
         speech.finish(Heard(listOf("call Rabi", "call Ravi")))
         tap("Cancel")
         compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Recent commands").performScrollTo()
         tap("Recent commands")
         val entry = "Heard: call Rabi\nOr: call Ravi\nJarvis: Call Rabi"
         sees(entry)

@@ -13,6 +13,7 @@ import com.automateandroid.phone.SmsResult
 import com.automateandroid.phone.WhatsAppResult
 import com.automateandroid.phone.isCalled
 import com.automateandroid.phone.phoneNumberIn
+import com.automateandroid.phone.similarContacts
 
 /** What the user sees between giving a command and it being carried out. */
 sealed interface ActionCard {
@@ -37,12 +38,13 @@ sealed interface ActionCard {
  * confirm card. WhatsApp and the messages app open at once, because nothing is sent until the
  * user taps send there.
  */
-class ActionFlow(private val phone: PhoneControl) {
+class ActionFlow(private val phone: PhoneControl, private val people: People) {
     var card by mutableStateOf<ActionCard?>(null)
         private set
 
-    /** True if there is a name in [options], so the contacts permission is needed. */
-    fun needsContacts(options: List<PersonCommand>) = options.any { phoneNumberIn(it.who) == null }
+    /** True if there is a name in [options] that is not in the user's own list, so the contacts permission is needed. */
+    fun needsContacts(options: List<PersonCommand>) =
+        known(options.first().who).isEmpty() && options.any { known(it.who).isEmpty() }
 
     /** [options] are ways the command could have been heard, best first. The first that matches is used. */
     suspend fun start(options: List<PersonCommand>) {
@@ -52,7 +54,8 @@ class ActionFlow(private val phone: PhoneControl) {
             return
         }
         for (command in options) {
-            val entries = phone.findSimilarContacts(command.who)
+            val who = command.who.withoutMy()
+            val entries = similarContacts(people.all, who) + phone.findSimilarContacts(who)
             if (entries.isEmpty()) continue
             // Even a single guess has to be picked by the user.
             card = ActionCard.Choose(command, entries, guesses = true)
@@ -106,14 +109,18 @@ class ActionFlow(private val phone: PhoneControl) {
         val words = command.who.split(' ').filter { it.isNotEmpty() }
         for (count in minOf(words.size - 1, 4) downTo 1) {
             val who = words.take(count).joinToString(" ")
-            val entries = find(who).filter { it.name.isEmpty() || it.isCalled(who) }
+            if (who.equals("my", ignoreCase = true)) break
+            val entries = known(who).ifEmpty { find(who).filter { it.isCalled(who.withoutMy()) } }
             if (entries.isNotEmpty()) return withText(who, words.drop(count).joinToString(" ")) to entries
         }
         return null
     }
 
+    /** What [who] stands for without looking in the contacts: a number, or someone in the user's own list. */
+    private fun known(who: String): List<PhoneEntry> =
+        phoneNumberIn(who)?.let { listOf(PhoneEntry("", it)) } ?: people.find(who)
+
     private suspend fun find(who: String): List<PhoneEntry> {
-        val number = phoneNumberIn(who) ?: return phone.findContacts(who)
-        return listOf(PhoneEntry("", number))
+        return known(who).ifEmpty { phone.findContacts(who) }.ifEmpty { phone.findContacts(who.withoutMy()) }
     }
 }

@@ -61,6 +61,11 @@
     <string name="screenshot_not_assistant">To take screenshots, Jarvis has to be the phone’s assistant. Choose Jarvis here.</string>
     <string name="screenshot_failed">Could not save the screenshot</string>
     <string name="cannot_navigate">Could not open a maps app</string>
+    <string name="family">Family and nicknames</string>
+    <string name="family_detail">Write or paste one person on each line, with a name and a number. Then say “call my wife”, “text my mother” or “call boss”. This list stays on your phone.</string>
+    <string name="family_list">For example: My wife - number</string>
+    <string name="family_unclear">These lines need both a name and a number:\n%1$s</string>
+    <string name="save_list">Save</string>
     <string name="blocked_apps">Blocked apps</string>
     <string name="blocked_apps_detail">Commands never open the ticked apps. You can still tap their icons.</string>
     <string name="app_blocked">%1$s is on your blocked list</string>
@@ -73,7 +78,7 @@
     <string name="which_one">Which “%1$s”?</string>
     <string name="did_you_mean">No “%1$s”. Did you mean one of these?</string>
     <string name="nobody_found">No contact matches “%1$s”</string>
-    <string name="nobody_found_detail">Only contacts with a phone number are searched. For a message, say it like “text Ravi saying I’m late”.</string>
+    <string name="nobody_found_detail">Only contacts with a phone number are searched. You can also add people in Settings &gt; Family and nicknames. For a message, say it like “text Ravi saying I’m late”.</string>
     <string name="contacts_needed">Contacts access is off</string>
     <string name="contacts_needed_detail">Jarvis needs it to find the number. Your contacts stay on this phone.</string>
     <string name="open_settings">Open settings</string>

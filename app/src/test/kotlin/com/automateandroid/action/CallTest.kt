@@ -45,7 +45,8 @@ class CallTest {
 
     private val answers = FakePermissions()
 
-    private fun type(command: String, vararg granted: String) {
+    private fun type(command: String, vararg granted: String, family: String = "") {
+        People(ApplicationProvider.getApplicationContext()).save(family)
         shadowOf(ApplicationProvider.getApplicationContext<Application>()).grantPermissions(*granted)
         compose.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides answers) {
@@ -106,6 +107,26 @@ class CallTest {
         tap("Call")
         assertEquals(listOf("call 98765 43210"), phone.log)
         assertEquals(emptyList<Any?>(), answers.asked)
+    }
+
+    @Test fun `someone in the family list is confirmed, and needs no contacts access`() {
+        type("call my wife", Manifest.permission.CALL_PHONE, family = "90000 00001 - My Wife\n90000 00002 - My Mother")
+        sees("Call My Wife?")
+        sees("90000 00001")
+        assertEquals(emptyList<String>(), phone.log)
+        tap("Call")
+        assertEquals(listOf("call 90000 00001"), phone.log)
+        assertEquals(emptyList<Any?>(), answers.asked)
+    }
+
+    @Test fun `two people saved the same way are both offered`() {
+        type("call my sister", *both, family = "Sister - 90000 00001\nmy sister - 90000 00002")
+        sees("Which “my sister”?")
+    }
+
+    @Test fun `my is not part of a contact's name`() {
+        type("call my priya", *both)
+        sees("Call Priya?")
     }
 
     @Test fun `contacts access is asked for once needed, and the command goes on`() {

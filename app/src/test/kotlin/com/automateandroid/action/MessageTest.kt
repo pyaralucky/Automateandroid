@@ -78,6 +78,14 @@ class MessageTest {
         did("sms 111: Running late, sorry!")
     }
 
+    @Test fun `a message to someone in the family list needs no saying`() {
+        People(ApplicationProvider.getApplicationContext()).save("9000000002 - My Mother")
+        type("text my mom I'm late")
+        sees("Send SMS to My Mother?")
+        tap("Send")
+        did("sms 9000000002: I'm late")
+    }
+
     @Test fun `cancel sends nothing`() {
         type("text priya saying hi")
         tap("Cancel")
