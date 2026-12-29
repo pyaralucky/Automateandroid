@@ -2,6 +2,7 @@ package com.automateandroid.voice
 
 import android.Manifest
 import android.app.Application
+import android.content.Intent
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -20,6 +21,8 @@ import com.automateandroid.FakeClaude
 import com.automateandroid.FakePhone
 import com.automateandroid.FakeSpeech
 import com.automateandroid.home.HomeScreen
+import com.automateandroid.home.RecentCommands
+import com.automateandroid.phone.OfflineStatus
 import com.automateandroid.phone.PhoneEntry
 import com.automateandroid.phone.SpeechEvent.Failed
 import com.automateandroid.phone.SpeechEvent.Heard
@@ -233,5 +236,40 @@ class VoiceTest {
     @Test fun `permission to go online from an older version is kept`() {
         app.getSharedPreferences("voice", 0).edit().putBoolean("online_allowed", true).commit()
         assertEquals(OnlineVoice.IfNeeded, settings.online)
+    }
+
+    @Test fun `voice settings say whether offline voice is ready`() {
+        val speech = FakeSpeech()
+        speech.statuses["en-IN"] = OfflineStatus.Ready
+        tapMic(speech)
+        tap("Cancel")
+        tap("Settings")
+        tap("Voice")
+        sees("Offline voice: ready ✓")
+        compose.onNodeWithText("Get offline voice").assertDoesNotExist()
+        tap("American English")
+        sees("Offline voice: not downloaded")
+        speech.statuses["en-US"] = OfflineStatus.Ready
+        compose.mainClock.advanceTimeBy(6_000)
+        sees("Offline voice: ready ✓")
+    }
+
+    @Test fun `recent commands show what was heard, and can be shared and cleared`() {
+        val speech = FakeSpeech()
+        tapMic(speech)
+        speech.finish(Heard(listOf("call Rabi", "call Ravi")))
+        tap("Cancel")
+        tap("Settings")
+        tap("Recent commands")
+        val entry = "Heard: call Rabi\nOr: call Ravi\nJarvis: Call Rabi"
+        sees(entry)
+        tap("Share")
+        val chooser = shadowOf(app).nextStartedActivity
+        val sent = chooser.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
+        assertTrue(entry in sent.getStringExtra(Intent.EXTRA_TEXT)!!)
+        assertEquals(1, RecentCommands(app).all.size)
+        tap("Clear list")
+        sees("Nothing yet. Speak or type a command first.")
+        assertEquals(emptyList<Any>(), RecentCommands(app).all)
     }
 }

@@ -27,4 +27,14 @@ class SpeechProblemTest {
     @Test fun `a busy microphone never leads to online speech`() {
         assertEquals(SpeechProblem.Unavailable, speechProblem(SpeechRecognizer.ERROR_RECOGNIZER_BUSY, offline = true))
     }
+
+    @Test fun `offline status understands both ways of writing a language`() {
+        fun status(installed: List<String>, pending: List<String> = emptyList(), supported: List<String> = emptyList()) =
+            offlineStatus("en-IN", installed, pending, supported)
+        assertEquals(OfflineStatus.Ready, status(listOf("en-US", "en_IN")))
+        assertEquals(OfflineStatus.Downloading, status(listOf("en-US"), pending = listOf("en-IN")))
+        assertEquals(OfflineStatus.NotDownloaded, status(listOf("en-US"), supported = listOf("en-IN")))
+        assertEquals(OfflineStatus.NotOffered, status(listOf("en-US")))
+        assertEquals(OfflineStatus.Unknown, status(emptyList()))
+    }
 }

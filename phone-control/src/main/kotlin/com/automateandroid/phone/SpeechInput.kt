@@ -18,9 +18,14 @@ interface SpeechInput {
      */
     fun listen(offline: Boolean, language: String): Flow<SpeechEvent>
 
+    /** Whether offline speech for [language] is on this phone, as far as the phone says. */
+    suspend fun offlineStatus(language: String): OfflineStatus
+
     /** Asks the phone to download offline speech for [language]. */
     fun downloadOffline(language: String)
 }
+
+enum class OfflineStatus { Ready, Downloading, NotDownloaded, NotOffered, Unknown }
 
 sealed interface SpeechEvent {
     /** The microphone is on. Words said before this are lost. */

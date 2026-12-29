@@ -1,5 +1,6 @@
 package com.automateandroid
 
+import com.automateandroid.phone.OfflineStatus
 import com.automateandroid.phone.SpeechEvent
 import com.automateandroid.phone.SpeechInput
 import kotlinx.coroutines.channels.Channel
@@ -14,6 +15,7 @@ class FakeSpeech(
 ) : SpeechInput {
     val log = mutableListOf<String>()
     val languages = mutableListOf<String>()
+    val statuses = mutableMapOf<String, OfflineStatus>()
     private var events = Channel<SpeechEvent>(Channel.UNLIMITED)
 
     override fun listen(offline: Boolean, language: String) = Channel<SpeechEvent>(Channel.UNLIMITED).let {
@@ -23,6 +25,8 @@ class FakeSpeech(
         it.trySend(SpeechEvent.Ready)
         it.consumeAsFlow().onCompletion { log += "stopped" }
     }
+
+    override suspend fun offlineStatus(language: String) = statuses[language] ?: OfflineStatus.NotDownloaded
 
     override fun downloadOffline(language: String) {
         log += "download"

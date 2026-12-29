@@ -7,15 +7,23 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionListener
+import android.speech.RecognitionSupport
+import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import androidx.annotation.RequiresApi
+import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val DOWNLOAD_REQUEST_MILLIS = 60_000L
+private const val STATUS_MILLIS = 5_000L
 private const val SILENCE_MILLIS = 2_000L
 
 /** [namesToExpect] makes those names easier to recognise. They are given only to offline speech. */
@@ -77,6 +85,42 @@ class AndroidSpeechInput(
         awaitClose { recognizer.destroy() }
     }.flowOn(Dispatchers.Main.immediate) // The recognizer may only be used on the main thread.
 
+    override suspend fun offlineStatus(language: String): OfflineStatus {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !offlineAvailable) return OfflineStatus.Unknown
+        return withContext(Dispatchers.Main.immediate) {
+            val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+            try {
+                // Null when the speech service gives no answer.
+                withTimeoutOrNull(STATUS_MILLIS) { recognizer.status(language) } ?: OfflineStatus.Unknown
+            } finally {
+                recognizer.destroy()
+            }
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private suspend fun SpeechRecognizer.status(language: String) = suspendCancellableCoroutine { answer ->
+        checkRecognitionSupport(
+            request(language).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true),
+            context.mainExecutor,
+            object : RecognitionSupportCallback {
+                override fun onSupportResult(support: RecognitionSupport) {
+                    val status = offlineStatus(
+                        language,
+                        installed = support.installedOnDeviceLanguages,
+                        pending = support.pendingOnDeviceLanguages,
+                        supported = support.supportedOnDeviceLanguages,
+                    )
+                    if (answer.isActive) answer.resume(status)
+                }
+
+                override fun onError(error: Int) {
+                    if (answer.isActive) answer.resume(OfflineStatus.Unknown)
+                }
+            },
+        )
+    }
+
     override fun downloadOffline(language: String) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
@@ -93,6 +137,19 @@ class AndroidSpeechInput(
 
     private fun Bundle.sentences() =
         getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty().filter { it.isNotBlank() }
+}
+
+/** Services write a language as "en-IN" or "en_IN". */
+internal fun offlineStatus(language: String, installed: List<String>, pending: List<String>, supported: List<String>): OfflineStatus {
+    fun List<String>.hasLanguage() = any { it.replace('_', '-').equals(language, ignoreCase = true) }
+    return when {
+        installed.hasLanguage() -> OfflineStatus.Ready
+        pending.hasLanguage() -> OfflineStatus.Downloading
+        supported.hasLanguage() -> OfflineStatus.NotDownloaded
+        // An empty answer says nothing about the language.
+        installed.isEmpty() && pending.isEmpty() && supported.isEmpty() -> OfflineStatus.Unknown
+        else -> OfflineStatus.NotOffered
+    }
 }
 
 /** Speech services report about -2 for silence and 10 for a loud voice. */

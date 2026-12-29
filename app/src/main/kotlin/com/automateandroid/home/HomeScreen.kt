@@ -1,5 +1,6 @@
 package com.automateandroid.home
 
+import android.content.Context
 import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -97,6 +98,8 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
     var isHome by remember { mutableStateOf(phone.isDefaultHome()) }
     val command = remember(query) { PhoneRules.understand(query) }
     val blocked = remember { BlockedApps(context) }
+    val recent = remember { RecentCommands(context) }
+    var showingRecent by remember { mutableStateOf(false) }
     var refused by remember { mutableStateOf<InstalledApp?>(null) }
     var editingBlocked by remember { mutableStateOf(false) }
     val voice = remember { StoredVoiceSettings(context) }
@@ -163,7 +166,10 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
         }
     }
 
-    val askClaude = rememberClaude(claude, homePresses, onOpenSettings = { settingUpClaude = true }) { run(listOf(it), words = null) }
+    val askClaude = rememberClaude(claude, homePresses, onOpenSettings = { settingUpClaude = true }) {
+        recent.changeNewestResult(context.getString(R.string.result_from_claude, it.suggestion(context)))
+        run(listOf(it), words = null)
+    }
     askAgain = askClaude
 
     val listen = rememberListener(
@@ -175,15 +181,33 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
     ) { options ->
         val commands = options.mapNotNull(PhoneRules::understand)
         val best = options.first()
+        fun remember(result: String) = recent.add(RecentCommand(best, spoken = true, options.drop(1).take(3), result))
         when {
-            commands.isNotEmpty() -> run(commands, best)
+            commands.isNotEmpty() -> {
+                remember(commands.first().suggestion(context))
+                run(commands, best)
+            }
             // Saying an app's name finds it. Only what the phone cannot place goes to Claude.
             claude.hasKey && searchApps(apps.orEmpty(), best).isEmpty() -> {
+                remember(context.getString(R.string.result_claude))
                 query = best
                 askClaude(best)
             }
-            else -> query = best
+            else -> {
+                remember(context.getString(R.string.result_search, best))
+                query = best
+            }
         }
+    }
+
+    fun runTyped(command: Command) {
+        recent.add(RecentCommand(query.trim(), spoken = false, emptyList(), command.suggestion(context)))
+        run(listOf(command), query)
+    }
+
+    fun askClaudeTyped() {
+        recent.add(RecentCommand(query.trim(), spoken = false, emptyList(), context.getString(R.string.result_claude)))
+        askClaude(query.trim())
     }
 
     LifecycleResumeEffect(phone) {
@@ -195,6 +219,7 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
         editingBlocked = false
         settingUpClaude = false
         settingUpVoice = false
+        showingRecent = false
         if (homePresses > 0) clearSearch()
     }
     // One effect for both: two scrolls waiting for the first layout crash the grid.
@@ -212,6 +237,7 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
             onClose = { refused = null },
         )
     }
+    if (showingRecent) RecentCommandsCard(recent, onClose = { showingRecent = false })
     if (settingUpVoice) VoiceSettingsCard(voice, speech, onClose = { settingUpVoice = false })
     if (settingUpClaude) ClaudeSettingsCard(claude, onClose = { settingUpClaude = false })
     if (editingBlocked) BlockedAppsCard(apps.orEmpty(), blocked, onClose = { editingBlocked = false })
@@ -222,6 +248,7 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
                 isHome,
                 onVoice = { settingUpVoice = true },
                 onClaude = { settingUpClaude = true },
+                onRecent = { showingRecent = true },
                 onBlockedApps = { editingBlocked = true },
             ) {
                 if (!phone.openHomeAppSettings()) {
@@ -246,14 +273,14 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
                     val app = if (query.isBlank()) null else shown?.firstOrNull()
                     when {
                         app != null -> open(app)
-                        command != null -> run(listOf(command), query)
-                        query.isNotBlank() && shown != null && claude.hasKey -> askClaude(query.trim())
+                        command != null -> runTyped(command)
+                        query.isNotBlank() && shown != null && claude.hasKey -> askClaudeTyped()
                     }
                 }),
             )
             if (command != null) {
-                Button({ run(listOf(command), query) }, Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                    Text(command.suggestion(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Button({ runTyped(command) }, Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                    Text(command.suggestion(context), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             } else if (shown != null && shown.isEmpty() && query.isNotBlank()) {
                 Text(
@@ -262,7 +289,7 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
                     textAlign = TextAlign.Center,
                 )
                 Button(
-                    { if (claude.hasKey) askClaude(query.trim()) else settingUpClaude = true },
+                    { if (claude.hasKey) askClaudeTyped() else settingUpClaude = true },
                     Modifier.align(Alignment.CenterHorizontally),
                 ) { Text(stringResource(if (claude.hasKey) R.string.ask_claude else R.string.set_up_claude)) }
             }
@@ -293,14 +320,13 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
     }
 }
 
-@Composable
-private fun Command.suggestion() = when (this) {
-    is Call -> stringResource(R.string.suggest_call, who)
-    is Sms -> stringResource(R.string.suggest_sms, who)
-    is WhatsApp -> stringResource(R.string.suggest_whatsapp, who)
-    is OpenApp -> stringResource(R.string.suggest_open, name)
-    is Navigate -> stringResource(R.string.suggest_navigate, place)
-    is SetAlarm -> stringResource(R.string.suggest_alarm)
+private fun Command.suggestion(context: Context) = when (this) {
+    is Call -> context.getString(R.string.suggest_call, who)
+    is Sms -> context.getString(R.string.suggest_sms, who)
+    is WhatsApp -> context.getString(R.string.suggest_whatsapp, who)
+    is OpenApp -> context.getString(R.string.suggest_open, name)
+    is Navigate -> context.getString(R.string.suggest_navigate, place)
+    is SetAlarm -> context.getString(R.string.suggest_alarm)
 }
 
 @Composable
@@ -308,6 +334,7 @@ private fun TopButtons(
     isHome: Boolean,
     onVoice: () -> Unit,
     onClaude: () -> Unit,
+    onRecent: () -> Unit,
     onBlockedApps: () -> Unit,
     onHomeApp: () -> Unit,
 ) {
@@ -327,6 +354,7 @@ private fun TopButtons(
                 )
                 item(R.string.voice, onVoice)
                 item(R.string.claude, onClaude)
+                item(R.string.recent_commands, onRecent)
                 item(R.string.blocked_apps, onBlockedApps)
                 if (isHome) item(R.string.change_home, onHomeApp)
             }

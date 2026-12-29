@@ -14,6 +14,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -22,8 +23,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.automateandroid.R
+import com.automateandroid.phone.OfflineStatus
 import com.automateandroid.phone.SpeechInput
 import java.util.Locale
+import kotlinx.coroutines.delay
+
+private const val CHECK_AGAIN_MILLIS = 5_000L
 
 /** Each choice is saved as soon as it is tapped. */
 @Composable
@@ -32,6 +37,15 @@ fun VoiceSettingsCard(settings: VoiceSettings, speech: SpeechInput, onClose: () 
     var online by remember { mutableStateOf(settings.online) }
     // The language that was asked for, so that picking another one offers the download again.
     var requested by remember { mutableStateOf<VoiceLanguage?>(null) }
+    val status by produceState<OfflineStatus?>(null, language) {
+        value = null
+        // Keeps looking while the card is open, so a finished download shows by itself.
+        while (speech.canDownloadOffline) {
+            value = speech.offlineStatus(language.tag())
+            if (value == OfflineStatus.Ready) break
+            delay(CHECK_AGAIN_MILLIS)
+        }
+    }
     Card(
         title = R.string.voice_settings,
         onClose = onClose,
@@ -53,14 +67,29 @@ fun VoiceSettingsCard(settings: VoiceSettings, speech: SpeechInput, onClose: () 
                     }
                 }
                 if (speech.canDownloadOffline) {
-                    TextButton(
-                        onClick = {
-                            speech.downloadOffline(language.tag())
-                            requested = language
-                        },
-                        enabled = requested != language,
-                    ) {
-                        Text(stringResource(if (requested == language) R.string.voice_download_started else R.string.download_offline_voice))
+                    Text(
+                        stringResource(
+                            when (status) {
+                                null -> R.string.offline_checking
+                                OfflineStatus.Ready -> R.string.offline_ready
+                                OfflineStatus.Downloading -> R.string.offline_downloading
+                                OfflineStatus.NotDownloaded -> R.string.offline_not_downloaded
+                                OfflineStatus.NotOffered -> R.string.offline_not_offered
+                                OfflineStatus.Unknown -> R.string.offline_unknown
+                            },
+                        ),
+                        Modifier.padding(top = 8.dp),
+                    )
+                    if (status == OfflineStatus.NotDownloaded || status == OfflineStatus.Unknown) {
+                        TextButton(
+                            onClick = {
+                                speech.downloadOffline(language.tag())
+                                requested = language
+                            },
+                            enabled = requested != language,
+                        ) {
+                            Text(stringResource(if (requested == language) R.string.voice_download_started else R.string.download_offline_voice))
+                        }
                     }
                 }
                 if (speech.onlineAvailable) {
