@@ -45,6 +45,9 @@ interface PhoneControl {
      */
     fun call(number: String): Boolean
 
+    /** False in a build without the SMS permission. Then only [openSms] can be used. */
+    val canSendSms: Boolean
+
     /**
      * Sends an SMS at once, so confirm with the user first. Needs the SMS permission. Returns when
      * the phone network has accepted or refused it. It never tries again by itself.

@@ -18,8 +18,8 @@ android {
         applicationId = "com.automateandroid"
         minSdk = 31
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4"
+        versionCode = 5
+        versionName = "0.4.1"
     }
 
     if (signingFile != null) {

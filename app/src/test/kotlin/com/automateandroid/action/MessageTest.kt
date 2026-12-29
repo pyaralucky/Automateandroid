@@ -132,6 +132,14 @@ class MessageTest {
         did("sms 111: hi")
     }
 
+    @Test fun `a build that cannot send SMS opens the messages app instead`() {
+        phone.canSendSms = false
+        type("text ravi saying hi")
+        did()
+        tap("Ravi Shah")
+        did("messages app 333: hi")
+    }
+
     @Test fun `WhatsApp opens with the message`() {
         type("whatsapp priya saying hi")
         did("whatsapp 111: hi")

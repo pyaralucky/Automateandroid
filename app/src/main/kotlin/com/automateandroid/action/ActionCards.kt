@@ -187,6 +187,7 @@ private fun ActionCards(
         is ActionCard.NobodyFound -> Card(stringResource(R.string.nobody_found, card.who), onClose) {
             Text(stringResource(R.string.nobody_found_detail))
         }
+        ActionCard.NoMessagesApp -> Card(stringResource(R.string.cannot_open_messages), onClose) {}
         ActionCard.ContactsNeeded -> Card(
             title = stringResource(R.string.contacts_needed),
             onClose = onClose,

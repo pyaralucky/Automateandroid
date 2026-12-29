@@ -22,12 +22,14 @@ sealed interface ActionCard {
     data class SmsFailed(val entry: PhoneEntry, val text: String) : ActionCard
     data class WhatsAppProblem(val entry: PhoneEntry, val problem: WhatsAppResult) : ActionCard
     data class NobodyFound(val who: String) : ActionCard
+    data object NoMessagesApp : ActionCard
     data object ContactsNeeded : ActionCard
 }
 
 /**
  * Turns a command about a person into one number the user has agreed to. Calls and SMS stop at a
- * confirm card. WhatsApp opens at once, because nothing is sent until the user taps send there.
+ * confirm card. WhatsApp and the messages app open at once, because nothing is sent until the
+ * user taps send there.
  */
 class ActionFlow(private val phone: PhoneControl) {
     var card by mutableStateOf<ActionCard?>(null)
@@ -50,7 +52,11 @@ class ActionFlow(private val phone: PhoneControl) {
     fun choose(command: PersonCommand, entry: PhoneEntry) {
         card = when (command) {
             is Call -> ActionCard.ConfirmCall(entry)
-            is Sms -> ActionCard.ConfirmSms(entry, command.text)
+            is Sms -> when {
+                phone.canSendSms -> ActionCard.ConfirmSms(entry, command.text)
+                phone.openSms(entry.number, command.text) -> null
+                else -> ActionCard.NoMessagesApp
+            }
             is WhatsApp -> when (val result = phone.openWhatsApp(entry.number, command.text)) {
                 WhatsAppResult.Opened -> null
                 else -> ActionCard.WhatsAppProblem(entry, result)

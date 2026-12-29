@@ -78,6 +78,11 @@ class AndroidPhoneControl(context: Context) : PhoneControl {
         return start(Intent(action, Uri.fromParts("tel", number, null)))
     }
 
+    override val canSendSms: Boolean by lazy {
+        context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+            .requestedPermissions.orEmpty().contains(Manifest.permission.SEND_SMS)
+    }
+
     override suspend fun sendSms(number: String, text: String): SmsResult = SmsSender(context).send(number, text)
 
     override fun openSms(number: String, text: String): Boolean =

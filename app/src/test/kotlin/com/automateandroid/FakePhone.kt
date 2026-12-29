@@ -24,6 +24,7 @@ class FakePhone(private val contacts: List<PhoneEntry> = emptyList()) : PhoneCon
     override fun openOwnAppInfo() = log.add("own info")
     override suspend fun findContacts(name: String) = matchContacts(contacts, name)
     override fun call(number: String) = log.add("call $number")
+    override var canSendSms = true
     var smsResult = SmsResult.Sent
     var whatsAppResult = WhatsAppResult.Opened
 

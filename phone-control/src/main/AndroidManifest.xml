@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.SEND_SMS" />
+    <!-- SEND_SMS is left out: the phone blocked the app once it was added. With it back, Jarvis sends SMS itself. -->
     <uses-feature
         android:name="android.hardware.microphone"
         android:required="false" />
