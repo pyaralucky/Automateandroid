@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,6 +39,7 @@ fun VoiceSettingsCard(settings: VoiceSettings, speech: SpeechInput, onClose: () 
     var online by remember { mutableStateOf(settings.online) }
     // The language that was asked for, so that picking another one offers the download again.
     var requested by remember { mutableStateOf<VoiceLanguage?>(null) }
+    var speakReplies by remember { mutableStateOf(settings.speakReplies) }
     val status by produceState<OfflineStatus?>(null, language) {
         value = null
         // Keeps looking while the card is open, so a finished download shows by itself.
@@ -52,6 +55,19 @@ fun VoiceSettingsCard(settings: VoiceSettings, speech: SpeechInput, onClose: () 
         closeLabel = R.string.close,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 16.dp).toggleable(speakReplies, role = Role.Switch) {
+                        settings.speakReplies = it
+                        speakReplies = it
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(stringResource(R.string.speak_replies))
+                        Text(stringResource(R.string.speak_replies_detail), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(speakReplies, onCheckedChange = null)
+                }
                 Text(stringResource(R.string.voice_language), style = MaterialTheme.typography.titleSmall)
                 VoiceLanguage.entries.forEach {
                     Choice(

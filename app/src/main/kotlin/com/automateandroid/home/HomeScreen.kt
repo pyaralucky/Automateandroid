@@ -78,13 +78,16 @@ import com.automateandroid.claude.ClaudeSettingsCard
 import com.automateandroid.claude.rememberClaude
 import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.PhoneControl
+import com.automateandroid.phone.Speaker
 import com.automateandroid.phone.SpeechInput
 import com.automateandroid.plan.day
 import com.automateandroid.plan.dayAndTime
 import com.automateandroid.plan.rememberPlans
+import com.automateandroid.voice.SpokenCard
 import com.automateandroid.voice.StoredVoiceSettings
 import com.automateandroid.voice.VoiceSettingsCard
 import com.automateandroid.voice.rememberListener
+import com.automateandroid.voice.rememberTalk
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -96,7 +99,14 @@ import kotlinx.coroutines.withContext
 private val IconSize = 52.dp
 
 @Composable
-fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings, homePresses: Int, listenRequests: Int = 0) {
+fun HomeScreen(
+    phone: PhoneControl,
+    speech: SpeechInput,
+    claude: ClaudeSettings,
+    homePresses: Int,
+    listenRequests: Int = 0,
+    speaker: Speaker = Speaker.Silent,
+) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -118,13 +128,16 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
     // What to ask Claude if no contact matches. Null when the command came from Claude.
     var spokenWords by remember { mutableStateOf<String?>(null) }
     var askAgain by remember { mutableStateOf<((String) -> Unit)?>(null) }
+    val talk = rememberTalk(speech, speaker, voice)
     val act = rememberPersonActions(
         phone,
+        talk,
         homePresses,
         onAskClaude = spokenWords?.takeIf { claude.hasKey }?.let { words -> { askAgain?.invoke(words) } },
     )
     val plans = rememberPlans(
         phone,
+        talk,
         homePresses,
         onAskClaude = spokenWords?.takeIf { claude.hasKey }?.let { words -> { askAgain?.invoke(words) } },
     )
@@ -135,7 +148,11 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
         focus.clearFocus()
     }
 
-    fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+    /** Shows [message], and says it after a spoken command. */
+    fun tell(message: String) {
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        talk.say(message)
+    }
 
     fun open(app: InstalledApp) {
         if (phone.open(app)) {
@@ -150,7 +167,11 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
         val found = names.firstNotNullOfOrNull { appsNamed(apps.orEmpty(), it).ifEmpty { null } }
         when {
             // The search then shows the apps to pick from, or says that there are none.
-            found == null -> query = names.firstNotNullOfOrNull { similarApp(apps.orEmpty(), it) }?.label ?: names.first()
+            found == null -> {
+                val similar = names.firstNotNullOfOrNull { similarApp(apps.orEmpty(), it) }
+                query = similar?.label ?: names.first()
+                if (similar == null) talk.say(context.getString(R.string.no_apps_found, names.first()))
+            }
             found.size > 1 -> query = names.first()
             found.single() in blocked -> refused = found.single()
             else -> open(found.single())
@@ -160,12 +181,12 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
     fun setAlarm(alarm: SetAlarm) {
         val time = alarm.next(LocalTime.now())
         when {
-            time == null -> toast(context.getString(R.string.alarm_too_far))
+            time == null -> tell(context.getString(R.string.alarm_too_far))
             phone.setAlarm(time.hour, time.minute) -> {
                 val clock = DateFormat.getTimeFormat(context).format(Date.from(LocalDate.now().atTime(time).atZone(ZoneId.systemDefault()).toInstant()))
-                toast(context.getString(R.string.setting_alarm, clock))
+                tell(context.getString(R.string.setting_alarm, clock))
             }
-            else -> toast(context.getString(R.string.cannot_set_alarm))
+            else -> tell(context.getString(R.string.cannot_set_alarm))
         }
     }
 
@@ -180,31 +201,38 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
             // A way of hearing it that has a time is better than one without.
             is Remind -> plans.remind(options.filterIsInstance<Remind>().run { firstOrNull { it.at != null } ?: first() })
             is Agenda -> plans.show(best)
-            is Navigate -> if (!phone.navigate(best.place)) toast(context.getString(R.string.cannot_navigate))
+            is Navigate -> if (!phone.navigate(best.place)) tell(context.getString(R.string.cannot_navigate))
         }
     }
 
-    val askClaude = rememberClaude(claude, homePresses, onOpenSettings = { settingUpClaude = true }) {
+    val askClaude = rememberClaude(claude, talk, homePresses, onOpenSettings = { settingUpClaude = true }) {
         recent.changeNewestResult(context.getString(R.string.result_from_claude, it.suggestion(context)))
         run(listOf(it), words = null)
     }
     askAgain = askClaude
 
-    val listen = rememberListener(
+    fun runSpoken(options: List<String>, commands: List<Command>) {
+        recent.add(RecentCommand(options.first(), spoken = true, options.drop(1).take(3), commands.first().suggestion(context)))
+        run(commands, options.first())
+    }
+
+    talk.commandIn = { options ->
+        options.mapNotNull(PhoneRules::understand).takeIf { it.isNotEmpty() }?.let { { runSpoken(options, it) } }
+    }
+
+    val startListening = rememberListener(
         speech,
         voice,
         homePresses,
         onOpenAppInfo = { phone.openOwnAppInfo() },
         onOpenVoiceSettings = { settingUpVoice = true },
     ) { options ->
+        talk.commandWasSpoken()
         val commands = options.mapNotNull(PhoneRules::understand)
         val best = options.first()
         fun remember(result: String) = recent.add(RecentCommand(best, spoken = true, options.drop(1).take(3), result))
         when {
-            commands.isNotEmpty() -> {
-                remember(commands.first().suggestion(context))
-                run(commands, best)
-            }
+            commands.isNotEmpty() -> runSpoken(options, commands)
             // Saying an app's name finds it. Only what the phone cannot place goes to Claude.
             claude.hasKey && searchApps(apps.orEmpty(), best).isEmpty() -> {
                 remember(context.getString(R.string.result_claude))
@@ -214,16 +242,25 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
             else -> {
                 remember(context.getString(R.string.result_search, best))
                 query = best
+                if (searchApps(apps.orEmpty(), best).isEmpty()) talk.say(context.getString(R.string.no_apps_found, best))
             }
         }
     }
 
+    fun listen() {
+        // Otherwise the microphone would hear Jarvis itself.
+        talk.quiet()
+        startListening()
+    }
+
     fun runTyped(command: Command) {
+        talk.commandWasTyped()
         recent.add(RecentCommand(query.trim(), spoken = false, emptyList(), command.suggestion(context)))
         run(listOf(command), query)
     }
 
     fun askClaudeTyped() {
+        talk.commandWasTyped()
         recent.add(RecentCommand(query.trim(), spoken = false, emptyList(), context.getString(R.string.result_claude)))
         askClaude(query.trim())
     }
@@ -232,6 +269,7 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
         isHome = phone.isDefaultHome()
         onPauseOrDispose {}
     }
+    SpokenCard(talk, refused) { talk.say(context.getString(R.string.app_blocked, it.label)) }
     LaunchedEffect(homePresses) {
         refused = null
         editingBlocked = false
@@ -239,7 +277,10 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
         settingUpVoice = false
         showingRecent = false
         showingShortcuts = false
-        if (homePresses > 0) clearSearch()
+        if (homePresses > 0) {
+            talk.quiet()
+            clearSearch()
+        }
     }
     // After the effects of homePresses, which close everything that was open.
     LaunchedEffect(listenRequests) {

@@ -31,6 +31,7 @@ import com.automateandroid.phone.SpeechProblem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,6 +49,11 @@ class VoiceTest {
     private val homePresses = mutableIntStateOf(0)
     private val listenRequests = mutableIntStateOf(0)
     private val settings = StoredVoiceSettings(app)
+
+    /** Spoken replies have their own tests. */
+    @Before fun silent() {
+        settings.speakReplies = false
+    }
 
     private fun tapMic(speech: FakeSpeech, micAllowed: Boolean = true) {
         shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE)
@@ -235,7 +241,9 @@ class VoiceTest {
         tap("Cancel")
         tap("Settings")
         tap("Voice")
+        compose.onNodeWithText("American English").performScrollTo()
         tap("American English")
+        compose.onNodeWithText("Get offline voice").performScrollTo()
         tap("Get offline voice")
         assertEquals("en-US", speech.languages.last())
         compose.onNodeWithText("Use it first (often more accurate)").performScrollTo()
@@ -259,12 +267,16 @@ class VoiceTest {
         tap("Cancel")
         tap("Settings")
         tap("Voice")
+        compose.onNodeWithText("Offline voice: ready ✓").performScrollTo()
         sees("Offline voice: ready ✓")
         compose.onNodeWithText("Get offline voice").assertDoesNotExist()
+        compose.onNodeWithText("American English").performScrollTo()
         tap("American English")
+        compose.onNodeWithText("Offline voice: not downloaded").performScrollTo()
         sees("Offline voice: not downloaded")
         speech.statuses["en-US"] = OfflineStatus.Ready
         compose.mainClock.advanceTimeBy(6_000)
+        compose.onNodeWithText("Offline voice: ready ✓").performScrollTo()
         sees("Offline voice: ready ✓")
     }
 
