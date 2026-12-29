@@ -147,6 +147,7 @@ class ClaudeTest {
         claude.key = null
         claude.keyProblem = BrainProblem.KeyRefused
         show()
+        tap("Settings")
         tap("Claude")
         compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput(" sk-ant-new ")
         tap("Save key")
@@ -162,6 +163,7 @@ class ClaudeTest {
 
     @Test fun `the model can be changed and the key removed`() {
         show()
+        tap("Settings")
         tap("Claude")
         compose.onNodeWithText("Claude Opus 5.6").assertIsSelected()
         compose.onNodeWithText("Claude Haiku 5.5").performScrollTo()

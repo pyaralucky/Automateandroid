@@ -80,6 +80,7 @@ class CommandTest {
 
     @Test fun `the blocked list can be changed and is remembered`() {
         show()
+        compose.onNodeWithText("Settings").performClick()
         compose.onNodeWithText("Blocked apps").performClick()
         val bank = compose.onNode(isToggleable() and hasText("HDFC Bank"))
         val camera = compose.onNode(isToggleable() and hasText("Camera"))

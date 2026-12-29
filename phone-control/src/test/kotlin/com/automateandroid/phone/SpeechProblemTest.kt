@@ -5,6 +5,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SpeechProblemTest {
+    @Test fun `loudness stays between 0 and 1`() {
+        assertEquals(listOf(0f, 0.5f, 1f), listOf(-120f, 4f, 30f).map(::loudness))
+    }
+
     @Test fun `silence is the same online and offline`() {
         assertEquals(SpeechProblem.NothingHeard, speechProblem(SpeechRecognizer.ERROR_NO_MATCH, offline = true))
         assertEquals(SpeechProblem.NothingHeard, speechProblem(SpeechRecognizer.ERROR_SPEECH_TIMEOUT, offline = false))

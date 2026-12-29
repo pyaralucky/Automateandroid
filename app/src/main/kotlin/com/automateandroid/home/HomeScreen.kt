@@ -5,11 +5,9 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +24,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFloatingActionButton
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +74,8 @@ import com.automateandroid.claude.rememberClaude
 import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.SpeechInput
+import com.automateandroid.voice.StoredVoiceSettings
+import com.automateandroid.voice.VoiceSettingsCard
 import com.automateandroid.voice.rememberListener
 import java.time.LocalDate
 import java.time.LocalTime
@@ -97,6 +99,8 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
     val blocked = remember { BlockedApps(context) }
     var refused by remember { mutableStateOf<InstalledApp?>(null) }
     var editingBlocked by remember { mutableStateOf(false) }
+    val voice = remember { StoredVoiceSettings(context) }
+    var settingUpVoice by remember { mutableStateOf(false) }
     var settingUpClaude by remember { mutableStateOf(false) }
     // What to ask Claude if no contact matches. Null when the command came from Claude.
     var spokenWords by remember { mutableStateOf<String?>(null) }
@@ -162,7 +166,13 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
     val askClaude = rememberClaude(claude, homePresses, onOpenSettings = { settingUpClaude = true }) { run(listOf(it), words = null) }
     askAgain = askClaude
 
-    val listen = rememberListener(speech, homePresses, onOpenSettings = { phone.openOwnAppInfo() }) { options ->
+    val listen = rememberListener(
+        speech,
+        voice,
+        homePresses,
+        onOpenAppInfo = { phone.openOwnAppInfo() },
+        onOpenVoiceSettings = { settingUpVoice = true },
+    ) { options ->
         val commands = options.mapNotNull(PhoneRules::understand)
         val best = options.first()
         when {
@@ -184,6 +194,7 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
         refused = null
         editingBlocked = false
         settingUpClaude = false
+        settingUpVoice = false
         if (homePresses > 0) clearSearch()
     }
     // One effect for both: two scrolls waiting for the first layout crash the grid.
@@ -201,12 +212,18 @@ fun HomeScreen(phone: PhoneControl, speech: SpeechInput, claude: ClaudeSettings,
             onClose = { refused = null },
         )
     }
+    if (settingUpVoice) VoiceSettingsCard(voice, speech, onClose = { settingUpVoice = false })
     if (settingUpClaude) ClaudeSettingsCard(claude, onClose = { settingUpClaude = false })
     if (editingBlocked) BlockedAppsCard(apps.orEmpty(), blocked, onClose = { editingBlocked = false })
 
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
-            TopButtons(isHome, onBlockedApps = { editingBlocked = true }, onClaude = { settingUpClaude = true }) {
+            TopButtons(
+                isHome,
+                onVoice = { settingUpVoice = true },
+                onClaude = { settingUpClaude = true },
+                onBlockedApps = { editingBlocked = true },
+            ) {
                 if (!phone.openHomeAppSettings()) {
                     Toast.makeText(context, R.string.cannot_open_settings, Toast.LENGTH_SHORT).show()
                 }
@@ -287,13 +304,32 @@ private fun Command.suggestion() = when (this) {
 }
 
 @Composable
-private fun TopButtons(isHome: Boolean, onBlockedApps: () -> Unit, onClaude: () -> Unit, onHomeApp: () -> Unit) {
+private fun TopButtons(
+    isHome: Boolean,
+    onVoice: () -> Unit,
+    onClaude: () -> Unit,
+    onBlockedApps: () -> Unit,
+    onHomeApp: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         if (!isHome) Button(onHomeApp, Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_as_home)) }
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            TextButton(onBlockedApps) { Text(stringResource(R.string.blocked_apps)) }
-            TextButton(onClaude) { Text(stringResource(R.string.claude)) }
-            if (isHome) TextButton(onHomeApp) { Text(stringResource(R.string.change_home)) }
+        Box(Modifier.align(Alignment.End)) {
+            TextButton({ open = true }) { Text(stringResource(R.string.settings)) }
+            DropdownMenu(open, onDismissRequest = { open = false }) {
+                @Composable
+                fun item(label: Int, onClick: () -> Unit) = DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    onClick = {
+                        open = false
+                        onClick()
+                    },
+                )
+                item(R.string.voice, onVoice)
+                item(R.string.claude, onClaude)
+                item(R.string.blocked_apps, onBlockedApps)
+                if (isHome) item(R.string.change_home, onHomeApp)
+            }
         }
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.automateandroid.FakePermissions
 import com.automateandroid.FakeClaude
@@ -61,6 +62,12 @@ class VoiceTest {
         compose.waitForIdle()
     }
 
+    /** The chosen language is tried first, then the phone's own. */
+    private fun offlineNotReady(speech: FakeSpeech) = repeat(2) {
+        speech.finish(Failed(SpeechProblem.OfflineNotReady))
+        compose.waitForIdle()
+    }
+
     private fun sees(text: String) = compose.onNodeWithText(text).assertIsDisplayed()
 
     @Test fun `a spoken call is shown, then still needs a tap to confirm`() {
@@ -96,16 +103,16 @@ class VoiceTest {
     @Test fun `online speech is not used until the user agrees, and the answer is kept`() {
         val speech = FakeSpeech()
         tapMic(speech)
-        speech.finish(Failed(SpeechProblem.OfflineNotReady))
+        offlineNotReady(speech)
         sees("Offline voice isn’t ready")
         assertFalse("listen online" in speech.log)
         tap("Allow online voice")
         assertTrue("listen online" in speech.log)
-        assertTrue(StoredVoiceSettings(app).onlineAllowed)
+        assertEquals(OnlineVoice.IfNeeded, StoredVoiceSettings(app).online)
     }
 
     @Test fun `after agreeing, online speech follows without asking`() {
-        settings.onlineAllowed = true
+        settings.online = OnlineVoice.IfNeeded
         val speech = FakeSpeech(offlineAvailable = false)
         tapMic(speech)
         assertEquals(listOf("listen online"), speech.log)
@@ -114,24 +121,26 @@ class VoiceTest {
     @Test fun `offline speech can be downloaded instead`() {
         val speech = FakeSpeech()
         tapMic(speech)
-        speech.finish(Failed(SpeechProblem.OfflineNotReady))
+        offlineNotReady(speech)
         tap("Get offline voice")
         sees("Offline voice requested")
-        assertFalse(settings.onlineAllowed)
+        assertEquals(OnlineVoice.Never, settings.online)
         assertTrue("download" in speech.log)
     }
 
     @Test fun `online speech is not offered on a phone without it`() {
         val speech = FakeSpeech(onlineAvailable = false)
         tapMic(speech)
-        speech.finish(Failed(SpeechProblem.OfflineNotReady))
+        offlineNotReady(speech)
         sees("Get offline voice")
         compose.onNodeWithText("Allow online voice").assertDoesNotExist()
     }
 
-    @Test fun `silence offers another try`() {
+    @Test fun `silence listens once more, then offers another try`() {
         val speech = FakeSpeech()
         tapMic(speech)
+        speech.finish(Failed(SpeechProblem.NothingHeard))
+        sees("I didn’t catch that. Please say it again.")
         speech.finish(Failed(SpeechProblem.NothingHeard))
         sees("I didn’t catch that")
         tap("Try again")
@@ -161,5 +170,68 @@ class VoiceTest {
     @Test fun `a phone with no speech service says so`() {
         tapMic(FakeSpeech(offlineAvailable = false, onlineAvailable = false, canDownloadOffline = false))
         sees("Voice isn’t working right now")
+    }
+
+    @Test fun `it listens in Indian English, then in the phone's language if that is missing`() {
+        val speech = FakeSpeech()
+        tapMic(speech)
+        assertEquals(listOf("en-IN"), speech.languages)
+        speech.finish(Failed(SpeechProblem.OfflineNotReady))
+        sees("Your chosen language isn’t downloaded, so Jarvis is using the phone’s language.")
+        assertEquals(listOf("en-IN", "en-US"), speech.languages)
+        speech.finish(Heard(listOf("call Priya")))
+        sees("Call Priya?")
+        assertFalse("listen online" in speech.log)
+    }
+
+    @Test fun `words seen while listening are used when the service then says it heard nothing`() {
+        val speech = FakeSpeech()
+        tapMic(speech)
+        speech.say(Partial("call Priya"))
+        speech.finish(Failed(SpeechProblem.NothingHeard))
+        sees("Call Priya?")
+        assertEquals(emptyList<String>(), phone.log)
+    }
+
+    @Test fun `online voice first falls back to offline without internet`() {
+        settings.online = OnlineVoice.First
+        val speech = FakeSpeech()
+        tapMic(speech)
+        assertEquals(listOf("listen online"), speech.log)
+        speech.finish(Failed(SpeechProblem.NoConnection))
+        sees("No internet, so this is offline voice. Please say it again.")
+        assertEquals(listOf("listen online", "stopped", "listen offline"), speech.log)
+    }
+
+    @Test fun `a busy microphone does not go online`() {
+        settings.online = OnlineVoice.IfNeeded
+        val speech = FakeSpeech()
+        tapMic(speech)
+        speech.finish(Failed(SpeechProblem.Unavailable))
+        sees("Voice isn’t working right now")
+        assertFalse("listen online" in speech.log)
+    }
+
+    @Test fun `voice settings are kept and used`() {
+        val speech = FakeSpeech()
+        tapMic(speech)
+        tap("Cancel")
+        tap("Settings")
+        tap("Voice")
+        tap("American English")
+        tap("Get offline voice")
+        assertEquals("en-US", speech.languages.last())
+        compose.onNodeWithText("Use it first (often more accurate)").performScrollTo()
+        tap("Use it first (often more accurate)")
+        tap("Close")
+        compose.onNodeWithContentDescription("Speak a command").performClick()
+        compose.waitForIdle()
+        assertEquals("listen online", speech.log.last())
+        assertEquals(VoiceLanguage.AmericanEnglish, StoredVoiceSettings(app).language)
+    }
+
+    @Test fun `permission to go online from an older version is kept`() {
+        app.getSharedPreferences("voice", 0).edit().putBoolean("online_allowed", true).commit()
+        assertEquals(OnlineVoice.IfNeeded, settings.online)
     }
 }

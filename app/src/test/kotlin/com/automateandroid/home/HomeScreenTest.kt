@@ -79,6 +79,7 @@ class HomeScreenTest {
     @Test fun `once it is the home app the button offers a way back`() {
         phone.home = true
         show()
+        compose.onNodeWithText("Settings").performClick()
         compose.onNodeWithText("Change home app").performClick()
         assertEquals(listOf("home settings"), phone.log)
     }

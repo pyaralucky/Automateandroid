@@ -12,14 +12,23 @@ interface SpeechInput {
 
     val canDownloadOffline: Boolean
 
-    /** Listens for one sentence, starting when collected. Needs the microphone permission. */
-    fun listen(offline: Boolean): Flow<SpeechEvent>
+    /**
+     * Listens for one sentence, starting when collected. [language] is a tag such as "en-IN".
+     * Needs the microphone permission.
+     */
+    fun listen(offline: Boolean, language: String): Flow<SpeechEvent>
 
-    /** Asks the phone to download offline speech for its language. */
-    fun downloadOffline()
+    /** Asks the phone to download offline speech for [language]. */
+    fun downloadOffline(language: String)
 }
 
 sealed interface SpeechEvent {
+    /** The microphone is on. Words said before this are lost. */
+    data object Ready : SpeechEvent
+
+    /** How loud the sound is, from 0 to 1. */
+    data class Level(val loudness: Float) : SpeechEvent
+
     /** What has been heard so far. */
     data class Partial(val text: String) : SpeechEvent
 

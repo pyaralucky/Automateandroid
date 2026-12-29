@@ -13,16 +13,20 @@ class FakeSpeech(
     override val canDownloadOffline: Boolean = true,
 ) : SpeechInput {
     val log = mutableListOf<String>()
+    val languages = mutableListOf<String>()
     private var events = Channel<SpeechEvent>(Channel.UNLIMITED)
 
-    override fun listen(offline: Boolean) = Channel<SpeechEvent>(Channel.UNLIMITED).let {
+    override fun listen(offline: Boolean, language: String) = Channel<SpeechEvent>(Channel.UNLIMITED).let {
         log += if (offline) "listen offline" else "listen online"
+        languages += language
         events = it
+        it.trySend(SpeechEvent.Ready)
         it.consumeAsFlow().onCompletion { log += "stopped" }
     }
 
-    override fun downloadOffline() {
+    override fun downloadOffline(language: String) {
         log += "download"
+        languages += language
     }
 
     fun say(event: SpeechEvent) {

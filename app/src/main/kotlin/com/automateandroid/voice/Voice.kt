@@ -5,8 +5,12 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -16,8 +20,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.automateandroid.R
@@ -27,9 +35,15 @@ import com.automateandroid.phone.SpeechProblem
 class StoredVoiceSettings(context: Context) : VoiceSettings {
     private val store = context.getSharedPreferences("voice", Context.MODE_PRIVATE)
 
-    override var onlineAllowed: Boolean
-        get() = store.getBoolean("online_allowed", false)
-        set(value) = store.edit { putBoolean("online_allowed", value) }
+    /** Up to version 0.6.1 this was only a yes or no, "online_allowed". */
+    override var online: OnlineVoice
+        get() = OnlineVoice.entries.find { it.name == store.getString("online", null) }
+            ?: if (store.getBoolean("online_allowed", false)) OnlineVoice.IfNeeded else OnlineVoice.Never
+        set(value) = store.edit { putString("online", value.name) }
+
+    override var language: VoiceLanguage
+        get() = VoiceLanguage.entries.find { it.name == store.getString("language", null) } ?: VoiceLanguage.IndianEnglish
+        set(value) = store.edit { putString("language", value.name) }
 }
 
 /**
@@ -39,15 +53,17 @@ class StoredVoiceSettings(context: Context) : VoiceSettings {
 @Composable
 fun rememberListener(
     speech: SpeechInput,
+    settings: VoiceSettings,
     homePresses: Int,
-    onOpenSettings: () -> Unit,
+    onOpenAppInfo: () -> Unit,
+    onOpenVoiceSettings: () -> Unit,
     onHeard: (options: List<String>) -> Unit,
 ): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val latestOnHeard by rememberUpdatedState(onHeard)
     val flow = remember(speech) {
-        VoiceFlow(speech, StoredVoiceSettings(context), scope) { latestOnHeard(it) }
+        VoiceFlow(speech, settings, scope) { latestOnHeard(it) }
     }
     val askMicrophone = rememberLauncherForActivityResult(RequestPermission()) { granted ->
         if (granted) flow.start() else flow.microphoneRefused()
@@ -66,12 +82,17 @@ fun rememberListener(
 
     VoiceCards(
         card = flow.card,
+        loudness = { flow.loudness },
         onRetry = ::start,
         onAllowOnline = flow::allowOnline,
         onDownload = flow::downloadOffline,
-        onOpenSettings = {
+        onOpenAppInfo = {
             flow.close()
-            onOpenSettings()
+            onOpenAppInfo()
+        },
+        onOpenVoiceSettings = {
+            flow.close()
+            onOpenVoiceSettings()
         },
         onClose = flow::close,
     )
@@ -81,23 +102,20 @@ fun rememberListener(
 @Composable
 private fun VoiceCards(
     card: VoiceCard?,
+    loudness: () -> Float,
     onRetry: () -> Unit,
     onAllowOnline: () -> Unit,
     onDownload: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpenAppInfo: () -> Unit,
+    onOpenVoiceSettings: () -> Unit,
     onClose: () -> Unit,
 ) {
     when (card) {
         null -> Unit
         is VoiceCard.Listening -> Card(
-            title = R.string.listening,
+            title = if (card.ready) R.string.listening else R.string.getting_ready,
             onClose = onClose,
-            text = {
-                Text(
-                    card.heard.ifEmpty { stringResource(R.string.listening_hint) },
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            },
+            text = { Listening(card, loudness) },
         )
         is VoiceCard.AskOnline -> Card(
             title = R.string.offline_voice_missing,
@@ -121,6 +139,7 @@ private fun VoiceCards(
             onClose = onClose,
             text = { Text(stringResource(R.string.voice_problem_detail)) },
             action = { Button(onRetry) { Text(stringResource(R.string.try_again)) } },
+            otherAction = { TextButton(onOpenVoiceSettings) { Text(stringResource(R.string.voice_settings)) } },
         )
         VoiceCard.DownloadStarted -> Card(
             title = R.string.voice_download_started,
@@ -132,13 +151,38 @@ private fun VoiceCards(
             title = R.string.microphone_needed,
             onClose = onClose,
             text = { Text(stringResource(R.string.microphone_needed_detail)) },
-            action = { Button(onOpenSettings) { Text(stringResource(R.string.open_settings)) } },
+            action = { Button(onOpenAppInfo) { Text(stringResource(R.string.open_settings)) } },
         )
     }
 }
 
 @Composable
-private fun Card(
+private fun Listening(card: VoiceCard.Listening, loudness: () -> Float) {
+    val haptics = LocalHapticFeedback.current
+    // A short buzz says "speak now" without having to look.
+    LaunchedEffect(card.ready) { if (card.ready) haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        card.notice?.let {
+            Text(
+                stringResource(
+                    when (it) {
+                        Notice.SayAgain -> R.string.say_again
+                        Notice.NoInternet -> R.string.no_internet_listening_offline
+                        Notice.OtherLanguage -> R.string.listening_in_phone_language
+                    },
+                ),
+            )
+        }
+        Text(
+            card.heard.ifEmpty { stringResource(R.string.listening_hint) },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        if (card.ready) LinearProgressIndicator(progress = loudness, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+internal fun Card(
     title: Int,
     onClose: () -> Unit,
     text: @Composable () -> Unit,
