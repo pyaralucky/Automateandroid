@@ -231,6 +231,12 @@ interface PhoneControl {
     /** Also one that came back from it. */
     fun deleteReminder(id: Long)
 
+    /** All reminders as one text, for a backup. */
+    fun exportReminders(): String
+
+    /** Puts the reminders from [saved] in place of those on the phone. One-time reminders that have passed are left out. */
+    fun restoreReminders(saved: String)
+
     /** Takes away the sound and the notification of a reminder that the user has dealt with. */
     fun closeReminder(id: Long)
 

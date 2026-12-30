@@ -64,6 +64,25 @@ class RemindersTest {
         assertEquals(1, notifications.allNotifications.size)
     }
 
+    @Test fun `restored reminders replace the others and ring again`() {
+        val hour = 3_600_000L
+        val now = System.currentTimeMillis()
+        phone.addReminder("missed", now - hour)
+        phone.addReminder("walk", now - hour, Repeat.Daily, group = "health")
+        phone.addReminder("call Ravi", later)
+        val saved = phone.exportReminders()
+        phone.reminders().forEach { phone.deleteReminder(it.id) }
+        phone.addReminder("newer", later)
+        phone.remindersRing = true
+        phone.restoreReminders(saved)
+        assertEquals(listOf("call Ravi", "walk"), phone.reminders().map { it.text })
+        assertEquals(phone.reminders().map { it.time }, alarms.scheduledAlarms.map { it.triggerAtMs }.sorted())
+        assertEquals("health", phone.reminders().last().group)
+        assertFalse(phone.remindersRing)
+        phone.restoreReminders("damaged")
+        assertEquals(2, phone.reminders().size)
+    }
+
     private fun day(text: String) = LocalDateTime.parse(text).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     @Test fun `a repeating reminder comes back, also when it could not be shown`() {

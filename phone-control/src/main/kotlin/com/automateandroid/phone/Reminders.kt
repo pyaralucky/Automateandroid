@@ -47,10 +47,26 @@ internal class Reminders(private val context: Context) {
         set(value) = store.edit().putBoolean("ring_aloud", value).apply()
 
     fun all(): List<Reminder> = try {
-        val json = JSONArray(store.getString("reminders", null) ?: "[]")
-        List(json.length()) { json.getJSONObject(it).toReminder() }
+        JSONArray(store.getString("reminders", null) ?: "[]").toReminders()
     } catch (_: JSONException) {
         emptyList()
+    }
+
+    fun export(): String = JSONObject().put("ring_aloud", ringAloud).put("reminders", JSONArray(all().map { it.toJson() })).toString()
+
+    fun restore(saved: String) {
+        val (rings, restored) = try {
+            JSONObject(saved).let { it.getBoolean("ring_aloud") to it.getJSONArray("reminders").toReminders() }
+        } catch (_: JSONException) {
+            return
+        }
+        ringAloud = rings
+        all().forEach { delete(it.id) }
+        val now = System.currentTimeMillis()
+        restored.filter { it.group != COMING_BACK }.forEach { reminder ->
+            val time = if (reminder.time > now) reminder.time else reminder.repeat?.let { reminder.after(now) } ?: return@forEach
+            add(reminder.copy(time = time))
+        }
     }
 
     fun add(
@@ -229,6 +245,8 @@ private fun Reminder.toJson(): JSONObject = JSONObject()
     .put("id", id).put("text", text).put("time", time).put("start", start).put("group", group)
     .put("repeat", repeat?.name).put("style", style.name).put("origin", origin).put("tries", tries)
     .put("buttons", JSONArray(buttons.map { JSONObject().put("label", it.label).put("command", it.command) }))
+
+private fun JSONArray.toReminders() = List(length()) { getJSONObject(it).toReminder() }
 
 /** Ones saved by an older version lack the later fields. */
 private fun JSONObject.toReminder(): Reminder {

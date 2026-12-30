@@ -224,6 +224,10 @@ class AndroidPhoneControl(context: Context) : PhoneControl {
 
     override fun deleteReminder(id: Long) = reminders.delete(id)
 
+    override fun exportReminders(): String = reminders.export()
+
+    override fun restoreReminders(saved: String) = reminders.restore(saved)
+
     override fun closeReminder(id: Long) = reminders.stop(id)
 
     override var remindersRing: Boolean by reminders::ringAloud

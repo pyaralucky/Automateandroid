@@ -47,7 +47,7 @@ class HomeActivity : ComponentActivity() {
         if (savedInstanceState == null && intent.asksToListen()) listenRequests++
         if (savedInstanceState == null) fromReminder = intent.reminderRequest()
         setContent {
-            JarvisTheme { HomeScreen(phone, speech, claude, homePresses, listenRequests, speaker, fromReminder) }
+            JarvisTheme { HomeScreen(phone, speech, claude, homePresses, listenRequests, speaker, fromReminder, onRestored = ::recreate) }
         }
     }
 

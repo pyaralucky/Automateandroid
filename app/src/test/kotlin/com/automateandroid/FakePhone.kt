@@ -99,6 +99,11 @@ class FakePhone(private val contacts: List<PhoneEntry> = emptyList()) : PhoneCon
         reminders.removeAll { it.id == id }
     }
     override var remindersRing = true
+    var restored: String? = null
+    override fun exportReminders() = "all reminders"
+    override fun restoreReminders(saved: String) {
+        restored = saved
+    }
     override fun silenceReminder() = Unit
     override fun canShowReminders() = showsReminders
     override suspend fun calendarEvents(day: LocalDate) = events[day].orEmpty()

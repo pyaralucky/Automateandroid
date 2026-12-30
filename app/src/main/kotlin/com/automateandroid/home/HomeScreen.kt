@@ -48,6 +48,7 @@ import com.automateandroid.action.PlaylistsCard
 import com.automateandroid.action.ReadyMessages
 import com.automateandroid.action.ReadyMessagesCard
 import com.automateandroid.action.rememberPersonActions
+import com.automateandroid.backup.BackupCard
 import com.automateandroid.brain.Agenda
 import com.automateandroid.brain.Call
 import com.automateandroid.brain.Command
@@ -132,6 +133,7 @@ fun HomeScreen(
     listenRequests: Int = 0,
     speaker: Speaker = Speaker.Silent,
     fromReminder: ReminderRequest? = null,
+    onRestored: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -162,6 +164,7 @@ fun HomeScreen(
     var askAgain by remember { mutableStateOf<((String) -> Unit)?>(null) }
     val lessons = remember { Lessons(context) }
     var teaching by remember { mutableStateOf<Teaching?>(null) }
+    var backingUp by remember { mutableStateOf(false) }
     var showingLessons by remember { mutableStateOf(false) }
     val talk = rememberTalk(speech, speaker, voice, lessons::correct)
     val people = remember { People(context) }
@@ -462,6 +465,7 @@ fun HomeScreen(
         choosingApp = null
         teaching = null
         showingLessons = false
+        backingUp = false
         showingShortcuts = false
         showingSettings = false
         if (homePresses > 0) {
@@ -526,6 +530,7 @@ fun HomeScreen(
         )
     }
     if (showingLessons) LessonsCard(lessons, onClose = { showingLessons = false })
+    if (backingUp) BackupCard(phone, onRestored, onClose = { backingUp = false })
     if (settingUpVoice) VoiceSettingsCard(voice, speech, onClose = { settingUpVoice = false })
     if (settingUpClaude) ClaudeSettingsCard(claude, onClose = { settingUpClaude = false })
     if (editingPeople) PeopleCard(people, onClose = { editingPeople = false })
@@ -564,6 +569,7 @@ fun HomeScreen(
                 R.string.teach to { teaching = Teaching(practiceSentences(context, people, places, use.dock(apps.orEmpty()))) },
                 R.string.open_from_any_app to { showingShortcuts = true },
                 R.string.claude to { settingUpClaude = true },
+                R.string.backup to { backingUp = true },
                 R.string.recent_commands to { showingRecent = true },
                 R.string.blocked_apps to { editingBlocked = true },
                 R.string.change_home to ::changeHome,
