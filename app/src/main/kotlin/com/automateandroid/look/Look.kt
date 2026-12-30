@@ -77,6 +77,6 @@ private val Type = Typography().run {
     )
 }
 
-/** The look Laxman chose: a glass sphere in a teal room, with the plans going around it. */
+/** The look Laxman chose: glass in a teal room, around a sun with the plans as its planets. */
 @Composable
 fun JarvisTheme(content: @Composable () -> Unit) = MaterialTheme(Colors, typography = Type, content = content)

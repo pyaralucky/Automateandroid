@@ -81,7 +81,7 @@ class HomeScreenTest {
         show()
         searchBox.performTextInput("cam")
         homePresses.intValue++
-        compose.onNodeWithText("Tap the sphere to talk", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Tap the sun to talk", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithContentDescription("Maps").assertIsDisplayed()
     }
 

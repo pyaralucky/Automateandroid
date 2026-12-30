@@ -10,7 +10,7 @@ import com.automateandroid.plan.clock
 import com.automateandroid.plan.local
 import java.time.LocalDate
 
-class NextPlan(val time: String, val title: String)
+class NextPlan(val at: Long, val time: String, val title: String)
 
 /** The next [count] reminders and events of today. [calendarAllowed] is false when only reminders can be shown. */
 class NextPlans(val plans: List<NextPlan>, val calendarAllowed: Boolean)
@@ -28,5 +28,5 @@ suspend fun nextPlans(context: Context, phone: PhoneControl, count: Int): NextPl
         .filter { (time, _) -> time >= now && time.local().toLocalDate() == today }
         .sortedBy { it.first }
         .take(count)
-    return NextPlans(next.map { (time, title) -> NextPlan(context.clock(time), title) }, calendarAllowed)
+    return NextPlans(next.map { (time, title) -> NextPlan(time, context.clock(time), title) }, calendarAllowed)
 }

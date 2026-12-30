@@ -25,7 +25,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.automateandroid.R
 import com.automateandroid.look.RingScreen
 import com.automateandroid.look.RingWords
-import com.automateandroid.look.VoiceRing
+import com.automateandroid.look.VoiceSun
 import com.automateandroid.look.WideButton
 import com.automateandroid.phone.SpeechInput
 import com.automateandroid.phone.SpeechProblem
@@ -164,12 +164,11 @@ private fun Listening(card: VoiceCard.Listening, loudness: () -> Float, onClose:
         titleColor = MaterialTheme.colorScheme.primary,
         onClose = onClose,
         ring = { size ->
-            VoiceRing(size, { if (card.ready) loudness() else 0f }) {
-                if (card.heard.isEmpty()) {
-                    RingWords(stringResource(R.string.say_a_command), size, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    RingWords(card.heard, size)
-                }
+            VoiceSun(size) { if (card.ready) loudness() else 0f }
+            if (card.heard.isEmpty()) {
+                RingWords(stringResource(R.string.say_a_command), size, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                RingWords(card.heard, size)
             }
         },
         details = {

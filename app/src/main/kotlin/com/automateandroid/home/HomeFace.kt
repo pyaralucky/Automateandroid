@@ -3,6 +3,9 @@ package com.automateandroid.home
 import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,8 +50,8 @@ import com.automateandroid.R
 import com.automateandroid.look.Glass
 import com.automateandroid.look.HeaderHeight
 import com.automateandroid.look.Next
-import com.automateandroid.look.ORBIT_SHAPE
-import com.automateandroid.look.PlanOrbit
+import com.automateandroid.look.SOLAR_SYSTEM_SHAPE
+import com.automateandroid.look.SolarSystem
 import com.automateandroid.look.WideButton
 import com.automateandroid.look.glassBead
 import com.automateandroid.phone.InstalledApp
@@ -60,6 +63,7 @@ import kotlinx.coroutines.delay
 
 private const val PLANS_SHOWN = 2
 private const val MINUTE_MILLIS = 60_000L
+private const val HOUR_MILLIS = 3_600_000f
 
 /** What the home button shows: the time, which is also the button to talk, the next plans and a few apps. */
 @Composable
@@ -79,7 +83,7 @@ fun HomeFace(
     val next by produceState<NextPlans?>(null, phone, now, plansChanged) { value = nextPlans(context, phone, PLANS_SHOWN) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val clockHeight = minOf(maxHeight * 0.13f, 92.dp)
-        val sphere = minOf(maxWidth / ORBIT_SHAPE, maxHeight * 0.33f)
+        val space = minOf(maxWidth / SOLAR_SYSTEM_SHAPE, maxHeight * 0.33f)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().height(HeaderHeight), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text(now.format(pattern("EEEEdMMMM")))
@@ -87,15 +91,22 @@ fun HomeFace(
             }
             Clock(now.format(DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm")), clockHeight)
             val speak = stringResource(R.string.speak)
+            val touch = remember { MutableInteractionSource() }
+            val pressed by touch.collectIsPressedAsState()
+            val focused by touch.collectIsFocusedAsState()
             Column(
                 Modifier
                     .padding(top = 8.dp)
-                    .clip(RoundedCornerShape(48.dp))
-                    .clickable(role = Role.Button, onClick = onTalk)
+                    // The sun itself flares when it is touched.
+                    .clickable(touch, indication = null, role = Role.Button, onClick = onTalk)
                     .semantics { contentDescription = speak },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                PlanOrbit(next?.plans?.size ?: 0, Modifier.size(sphere * ORBIT_SHAPE, sphere))
+                SolarSystem(
+                    remember(next) { next?.plans.orEmpty().map { (it.at - System.currentTimeMillis()) / HOUR_MILLIS } },
+                    pressed || focused,
+                    Modifier.size(space * SOLAR_SYSTEM_SHAPE, space),
+                )
                 Row(Modifier.padding(vertical = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                     Icon(painterResource(R.drawable.ic_mic), contentDescription = null, Modifier.size(20.dp))
                     Text(stringResource(R.string.tap_to_talk), style = MaterialTheme.typography.titleMedium, maxLines = 1)
@@ -140,7 +151,7 @@ private fun Plans(next: NextPlans, onClick: () -> Unit) =
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.titleMedium,
                 )
-                // The same colours as the balls around the sphere.
+                // The same colours as the planets.
                 Text(it.time, Modifier.alignByBaseline(), color = if (index == 0) Next else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
