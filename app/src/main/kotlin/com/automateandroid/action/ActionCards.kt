@@ -67,6 +67,7 @@ fun rememberPersonActions(
     talk: Talk,
     homePresses: Int,
     onAskClaude: (() -> Unit)?,
+    onGuessPicked: (heard: String, name: String) -> Unit,
 ): PersonActions {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -141,12 +142,17 @@ fun rememberPersonActions(
         talk.say(context.getString(R.string.cancelled))
     }
 
+    fun choose(command: PersonCommand, entry: PhoneEntry) {
+        if ((flow.card as? ActionCard.Choose)?.guesses == true) onGuessPicked(command.who, entry.name)
+        flow.choose(command, entry)
+    }
+
     SpokenCard(talk, flow.card) { card ->
         when (card) {
             is ActionCard.Choose -> when (val picked = talk.askWhich(context, card, flow::close)) {
                 null -> Unit
                 Picked.Nobody -> refuse()
-                is Picked.Entry -> flow.choose(card.command, picked.entry)
+                is Picked.Entry -> choose(card.command, picked.entry)
             }
             is ActionCard.ConfirmCall -> when (talk.askYesOrNo(context, card.title(context), flow::close)) {
                 true -> agreedCall(card.entry)
@@ -177,7 +183,7 @@ fun rememberPersonActions(
     ActionCards(
         card = flow.card,
         talk = talk,
-        onChoose = flow::choose,
+        onChoose = ::choose,
         onCall = ::agreedCall,
         onSendSms = ::agreedSend,
         onUseMessagesApp = { entry, text ->

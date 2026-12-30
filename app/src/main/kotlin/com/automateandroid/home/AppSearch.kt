@@ -1,6 +1,7 @@
 package com.automateandroid.home
 
 import com.automateandroid.phone.InstalledApp
+import com.automateandroid.phone.sameConsonants
 import com.automateandroid.phone.simplified
 import com.automateandroid.phone.soundDistance
 
@@ -20,6 +21,12 @@ fun appsNamed(apps: List<InstalledApp>, name: String): List<InstalledApp> {
 /** Where music plays when the user names no app. Null leaves the choice to the phone. */
 fun usualMusicApp(apps: List<InstalledApp>, blocked: BlockedApps): InstalledApp? =
     apps.find { it.packageName == "com.spotify.music" && it !in blocked }
+
+/** The apps that speech may have meant by any of [names]: one with that very name, or one that differs only in its vowels. */
+fun appsHeardAs(apps: List<InstalledApp>, names: List<String>): List<InstalledApp> = names.take(5).flatMap { name ->
+    val wanted = name.lettersOnly()
+    apps.filter { it.label.lettersOnly() == wanted || sameConsonants(name, it.label) }
+}.distinct()
 
 /** The app that sounds most like [name], for when none matches. Only a guess, so do not open it. */
 fun similarApp(apps: List<InstalledApp>, name: String): InstalledApp? =

@@ -1,5 +1,6 @@
 package com.automateandroid.voice
 
+import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +41,7 @@ fun VoiceSettingsCard(settings: VoiceSettings, speech: SpeechInput, onClose: () 
     // The language that was asked for, so that picking another one offers the download again.
     var requested by remember { mutableStateOf<VoiceLanguage?>(null) }
     var speakReplies by remember { mutableStateOf(settings.speakReplies) }
+    var namesOnline by remember { mutableStateOf(settings.namesOnline) }
     val status by produceState<OfflineStatus?>(null, language) {
         value = null
         // Keeps looking while the card is open, so a finished download shows by itself.
@@ -55,18 +57,9 @@ fun VoiceSettingsCard(settings: VoiceSettings, speech: SpeechInput, onClose: () 
         closeLabel = R.string.close,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Row(
-                    Modifier.fillMaxWidth().padding(bottom = 16.dp).toggleable(speakReplies, role = Role.Switch) {
-                        settings.speakReplies = it
-                        speakReplies = it
-                    },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(stringResource(R.string.speak_replies))
-                        Text(stringResource(R.string.speak_replies_detail), style = MaterialTheme.typography.bodySmall)
-                    }
-                    Switch(speakReplies, onCheckedChange = null)
+                SwitchRow(R.string.speak_replies, R.string.speak_replies_detail, speakReplies) {
+                    settings.speakReplies = it
+                    speakReplies = it
                 }
                 Text(stringResource(R.string.voice_language), style = MaterialTheme.typography.titleSmall)
                 VoiceLanguage.entries.forEach {
@@ -130,10 +123,28 @@ fun VoiceSettingsCard(settings: VoiceSettings, speech: SpeechInput, onClose: () 
                         }
                     }
                     Text(stringResource(R.string.online_voice_detail), style = MaterialTheme.typography.bodySmall)
+                    if (online != OnlineVoice.Never && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        SwitchRow(R.string.names_online, R.string.names_online_detail, namesOnline) {
+                            settings.namesOnline = it
+                            namesOnline = it
+                        }
+                    }
                 }
             }
         },
     )
+}
+
+@Composable
+private fun SwitchRow(title: Int, detail: Int, on: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().padding(vertical = 8.dp).toggleable(on, role = Role.Switch, onValueChange = onChange),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+        Text(stringResource(title))
+        Text(stringResource(detail), style = MaterialTheme.typography.bodySmall)
+    }
+    Switch(on, onCheckedChange = null)
 }
 
 @Composable

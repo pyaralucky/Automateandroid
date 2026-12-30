@@ -46,11 +46,16 @@ class StoredVoiceSettings(context: Context) : VoiceSettings {
     override var speakReplies: Boolean
         get() = store.getBoolean("speak_replies", true)
         set(value) = store.edit { putBoolean("speak_replies", value) }
+
+    override var namesOnline: Boolean
+        get() = store.getBoolean("names_online", false)
+        set(value) = store.edit { putBoolean("names_online", value) }
 }
 
 /**
  * Shows the cards for speaking and returns the function that starts listening. [onHeard] gets the
  * sentence, with other ways it could have been heard after it. [homePresses] going up closes any card.
+ * [correct] adds what the user has taught, and [sentence] is what they are asked to say, if anything.
  */
 @Composable
 fun rememberListener(
@@ -59,13 +64,15 @@ fun rememberListener(
     homePresses: Int,
     onOpenAppInfo: () -> Unit,
     onOpenVoiceSettings: () -> Unit,
+    correct: (options: List<String>) -> List<String>,
+    sentence: String?,
     onHeard: (options: List<String>) -> Unit,
 ): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val latestOnHeard by rememberUpdatedState(onHeard)
     val flow = remember(speech) {
-        VoiceFlow(speech, settings, scope) { latestOnHeard(it) }
+        VoiceFlow(speech, settings, scope, correct) { latestOnHeard(it) }
     }
     val askMicrophone = rememberLauncherForActivityResult(RequestPermission()) { granted ->
         if (granted) flow.start() else flow.microphoneRefused()
@@ -84,6 +91,7 @@ fun rememberListener(
 
     VoiceCards(
         card = flow.card,
+        sentence = sentence,
         loudness = { flow.loudness },
         onRetry = ::start,
         onAllowOnline = flow::allowOnline,
@@ -104,6 +112,7 @@ fun rememberListener(
 @Composable
 private fun VoiceCards(
     card: VoiceCard?,
+    sentence: String?,
     loudness: () -> Float,
     onRetry: () -> Unit,
     onAllowOnline: () -> Unit,
@@ -114,7 +123,7 @@ private fun VoiceCards(
 ) {
     when (card) {
         null -> Unit
-        is VoiceCard.Listening -> Listening(card, loudness, onClose)
+        is VoiceCard.Listening -> Listening(card, sentence, loudness, onClose)
         is VoiceCard.AskOnline -> Card(
             title = R.string.offline_voice_missing,
             onClose = onClose,
@@ -155,7 +164,7 @@ private fun VoiceCards(
 }
 
 @Composable
-private fun Listening(card: VoiceCard.Listening, loudness: () -> Float, onClose: () -> Unit) {
+private fun Listening(card: VoiceCard.Listening, sentence: String?, loudness: () -> Float, onClose: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     // A short buzz says "speak now" without having to look.
     LaunchedEffect(card.ready) { if (card.ready) haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
@@ -166,7 +175,7 @@ private fun Listening(card: VoiceCard.Listening, loudness: () -> Float, onClose:
         ring = { size ->
             VoiceSun(size) { if (card.ready) loudness() else 0f }
             if (card.heard.isEmpty()) {
-                RingWords(stringResource(R.string.say_a_command), size, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                RingWords(sentence?.let { stringResource(R.string.teach_say, it) } ?: stringResource(R.string.say_a_command), size, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 RingWords(card.heard, size)
             }
@@ -183,9 +192,11 @@ private fun Listening(card: VoiceCard.Listening, loudness: () -> Float, onClose:
                     ),
                 )
             }
-            Text(stringResource(R.string.you_can_say), style = MaterialTheme.typography.titleSmall)
-            listOf(R.string.example_remind, R.string.example_text, R.string.example_directions).forEach {
-                Text(stringResource(it), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (sentence == null) {
+                Text(stringResource(R.string.you_can_say), style = MaterialTheme.typography.titleSmall)
+                listOf(R.string.example_remind, R.string.example_text, R.string.example_directions).forEach {
+                    Text(stringResource(it), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         },
         buttons = { WideButton(stringResource(R.string.cancel), onClose) },

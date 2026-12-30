@@ -26,9 +26,13 @@ private const val DOWNLOAD_REQUEST_MILLIS = 60_000L
 private const val STATUS_MILLIS = 5_000L
 private const val SILENCE_MILLIS = 2_000L
 
-/** [namesToExpect] makes those names easier to recognise. They are given only to offline speech. */
+/**
+ * [namesToExpect] makes those names easier to recognise. Offline speech always gets them, and online
+ * speech only while [mayShareNames] is true.
+ */
 class AndroidSpeechInput(
     context: Context,
+    private val mayShareNames: () -> Boolean = { false },
     private val namesToExpect: suspend () -> List<String> = { emptyList() },
 ) : SpeechInput {
     private val context = context.applicationContext
@@ -44,7 +48,7 @@ class AndroidSpeechInput(
             // Leaves time to think of a name in the middle of a sentence. Some services ignore these.
             .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, SILENCE_MILLIS)
             .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, SILENCE_MILLIS)
-        if (offline && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if ((offline || mayShareNames()) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             request.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(namesToExpect()))
         }
         val recognizer = if (offline) {

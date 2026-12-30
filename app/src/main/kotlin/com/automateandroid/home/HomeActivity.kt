@@ -13,6 +13,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.automateandroid.look.JarvisTheme
+import com.automateandroid.action.People
+import com.automateandroid.action.Places
+import com.automateandroid.action.Playlists
+import com.automateandroid.voice.Lessons
+import com.automateandroid.voice.StoredVoiceSettings
 import com.automateandroid.claude.StoredClaudeSettings
 import com.automateandroid.phone.AndroidPhoneControl
 import com.automateandroid.phone.AndroidSpeaker
@@ -36,7 +41,7 @@ class HomeActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // The look is always dark, so the clock and battery at the top are always light.
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
-        val speech = AndroidSpeechInput(this, phone::namesToExpect)
+        val speech = AndroidSpeechInput(this, { StoredVoiceSettings(this).namesOnline }, ::namesToExpect)
         val claude = StoredClaudeSettings(applicationContext)
         // Not again when the phone only rebuilds the screen, for example after turning it.
         if (savedInstanceState == null && intent.asksToListen()) listenRequests++
@@ -45,6 +50,11 @@ class HomeActivity : ComponentActivity() {
             JarvisTheme { HomeScreen(phone, speech, claude, homePresses, listenRequests, speaker, fromReminder) }
         }
     }
+
+    /** The user's own names come first, because a speech service may read only part of a long list. */
+    private suspend fun namesToExpect(): List<String> =
+        (People(this).all.map { it.name } + Places(this).all.map { it.name } + Playlists(this).all.map { it.name } +
+            Lessons(this).all.map { it.meant } + phone.namesToExpect()).distinct()
 
     override fun onResume() {
         super.onResume()

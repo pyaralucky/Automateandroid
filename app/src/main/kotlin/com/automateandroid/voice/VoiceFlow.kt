@@ -28,6 +28,9 @@ interface VoiceSettings {
 
     /** After a spoken command, questions and results are read aloud and can be answered by voice. */
     var speakReplies: Boolean
+
+    /** The user has agreed that names from the contacts and their own lists go along with online speech. */
+    var namesOnline: Boolean
 }
 
 /** Why it is listening again, or in another way than the user chose. */
@@ -55,8 +58,12 @@ sealed interface Outcome {
     data class Nothing(val card: VoiceCard) : Outcome
 }
 
-/** Listens for one sentence. It goes online only once the user has agreed. */
-class Ear(private val speech: SpeechInput, private val settings: VoiceSettings) {
+/** Listens for one sentence. It goes online only once the user has agreed. [correct] adds what the user has taught. */
+class Ear(
+    private val speech: SpeechInput,
+    private val settings: VoiceSettings,
+    private val correct: (options: List<String>) -> List<String> = { it },
+) {
     /** How loud the user is, from 0 to 1. */
     var loudness by mutableFloatStateOf(0f)
         private set
@@ -82,7 +89,7 @@ class Ear(private val speech: SpeechInput, private val settings: VoiceSettings) 
         for ((index, way) in ways.withIndex()) {
             var result = hear(way, notice, onChange)
             if (result == SpeechEvent.Failed(SpeechProblem.NothingHeard)) result = hear(way, Notice.SayAgain, onChange)
-            if (result is SpeechEvent.Heard) return Outcome.Heard(result.options)
+            if (result is SpeechEvent.Heard) return Outcome.Heard(correct(result.options))
             val problem = (result as SpeechEvent.Failed).problem
             if (firstProblem == null) firstProblem = problem
             val anotherWayMayWork = if (way.offline) problem == SpeechProblem.OfflineNotReady else problem != SpeechProblem.NothingHeard
@@ -128,9 +135,10 @@ class VoiceFlow(
     private val speech: SpeechInput,
     private val settings: VoiceSettings,
     private val scope: CoroutineScope,
+    correct: (options: List<String>) -> List<String> = { it },
     private val onHeard: (options: List<String>) -> Unit,
 ) {
-    private val ear = Ear(speech, settings)
+    private val ear = Ear(speech, settings, correct)
     private var listening: Job? = null
 
     var card by mutableStateOf<VoiceCard?>(null)

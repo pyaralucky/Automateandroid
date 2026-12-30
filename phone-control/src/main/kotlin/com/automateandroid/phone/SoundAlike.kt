@@ -24,6 +24,14 @@ fun soundDistance(one: String, other: String): Int? {
     return editDistance(a, b).takeIf { it <= allowed }
 }
 
+private val vowels = Regex("[aeiou]")
+
+/** Two names that differ only in their vowels, as "Blinkit" and "blanket" or "Claude" and "cloud" do. Too short names do not count. */
+fun sameConsonants(one: String, other: String): Boolean {
+    val a = one.sound().replace(vowels, "").replace(repeated, "$1")
+    return a.length >= 3 && a == other.sound().replace(vowels, "").replace(repeated, "$1")
+}
+
 /** Contacts that sound like [wanted], the closest first. Only guesses, so the user has to pick one. */
 fun similarContacts(entries: List<PhoneEntry>, wanted: String): List<PhoneEntry> {
     val words = wanted.words()

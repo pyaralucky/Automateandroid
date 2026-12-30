@@ -104,6 +104,10 @@ import com.automateandroid.plan.rememberPlans
 import com.automateandroid.plan.repeat
 import com.automateandroid.voice.SpokenCard
 import com.automateandroid.voice.StoredVoiceSettings
+import com.automateandroid.voice.Lessons
+import com.automateandroid.voice.LessonsCard
+import com.automateandroid.voice.TeachCard
+import com.automateandroid.voice.Teaching
 import com.automateandroid.voice.VoiceSettingsCard
 import com.automateandroid.voice.rememberListener
 import com.automateandroid.voice.rememberTalk
@@ -112,6 +116,8 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Date
+
+private const val MOST_CHOICES = 5
 
 /** A tap on a button of the reminder [id]. Each tap is a new one, also for the same command. */
 class ReminderRequest(val id: Long, val command: String)
@@ -139,6 +145,8 @@ fun HomeScreen(
     val blocked = remember { BlockedApps(context) }
     val recent = remember { RecentCommands(context) }
     val use = remember { AppUse(context) }
+    val heardApps = remember { HeardApps(context) }
+    var choosingApp by remember { mutableStateOf<AppChoice?>(null) }
     var showingApps by rememberSaveable { mutableStateOf(false) }
     var showingSettings by remember { mutableStateOf(false) }
     var plansChanged by remember { mutableIntStateOf(0) }
@@ -152,7 +160,10 @@ fun HomeScreen(
     // What to ask Claude if no contact matches. Null when the command came from Claude.
     var spokenWords by remember { mutableStateOf<String?>(null) }
     var askAgain by remember { mutableStateOf<((String) -> Unit)?>(null) }
-    val talk = rememberTalk(speech, speaker, voice)
+    val lessons = remember { Lessons(context) }
+    var teaching by remember { mutableStateOf<Teaching?>(null) }
+    var showingLessons by remember { mutableStateOf(false) }
+    val talk = rememberTalk(speech, speaker, voice, lessons::correct)
     val people = remember { People(context) }
     var editingPeople by remember { mutableStateOf(false) }
     val places = remember { Places(context) }
@@ -178,6 +189,7 @@ fun HomeScreen(
         talk,
         homePresses,
         onAskClaude = spokenWords?.takeIf { claude.hasKey }?.let { words -> { askAgain?.invoke(words) } },
+        onGuessPicked = { heard, name -> if (talk.wasSpoken) lessons.add(heard, name) },
     )
     val plans = rememberPlans(
         phone,
@@ -229,10 +241,24 @@ fun HomeScreen(
         }
     }
 
+    fun openUnlessBlocked(app: InstalledApp) {
+        if (app in blocked) refused = app else open(app)
+    }
+
     /** [names] are ways the app's name could have been heard, best first. */
     fun openByCommand(names: List<String>) {
         val found = names.firstNotNullOfOrNull { appsNamed(apps.orEmpty(), it).ifEmpty { null } }
+        // Typed names are what the user meant, but speech mixes up names that sound the same.
+        val heardAs = if (talk.wasSpoken) appsHeardAs(apps.orEmpty(), names) else emptyList()
+        val fitting = if (heardAs.isEmpty()) emptyList() else (found.orEmpty() + heardAs).distinct()
+        val chosenBefore = if (talk.wasSpoken) heardApps.find(names.first(), apps.orEmpty()) else null
         when {
+            chosenBefore != null -> openUnlessBlocked(chosenBefore)
+            fitting.size > 1 && (found == null || found.size == 1 || !found.containsAll(heardAs)) -> {
+                choosingApp = AppChoice(names.first(), fitting.take(MOST_CHOICES))
+                talk.say(context.getString(R.string.which_app_spoken, fitting.take(MOST_CHOICES).joinToString(context.getString(R.string.spoken_or)) { it.label }))
+            }
+            found == null && fitting.size == 1 -> openUnlessBlocked(fitting.single())
             // The search then shows the apps to pick from, or says that there are none.
             found == null -> {
                 val similar = names.firstNotNullOfOrNull { similarApp(apps.orEmpty(), it) }
@@ -240,8 +266,7 @@ fun HomeScreen(
                 if (similar == null) talk.say(context.getString(R.string.no_apps_found, names.first()))
             }
             found.size > 1 -> query = names.first()
-            found.single() in blocked -> refused = found.single()
-            else -> open(found.single())
+            else -> openUnlessBlocked(found.single())
         }
     }
 
@@ -359,23 +384,34 @@ fun HomeScreen(
         homePresses,
         onOpenAppInfo = { phone.openOwnAppInfo() },
         onOpenVoiceSettings = { settingUpVoice = true },
+        // While practising, what counts is how the phone hears the user by itself.
+        correct = { if (teaching == null) lessons.correct(it) else it },
+        sentence = teaching?.sentence,
     ) { options ->
+        teaching?.let {
+            it.heard = options
+            return@rememberListener
+        }
         talk.commandWasSpoken()
         val commands = options.mapNotNull(PhoneRules::understand)
         val best = options.first()
+        // Saying only an app's name shows it, also when the phone wrote another word that sounds the same.
+        val name = heardApps.find(best, apps.orEmpty())?.label
+            ?: best.takeIf { searchApps(apps.orEmpty(), it).isNotEmpty() }
+            ?: appsHeardAs(apps.orEmpty(), options).firstOrNull()?.label
         fun remember(result: String) = recent.add(RecentCommand(best, spoken = true, options.drop(1).take(3), result))
         when {
             commands.isNotEmpty() -> runSpoken(options, commands)
-            // Saying an app's name finds it. Only what the phone cannot place goes to Claude.
-            claude.hasKey && searchApps(apps.orEmpty(), best).isEmpty() -> {
+            // Only what the phone cannot place goes to Claude.
+            claude.hasKey && name == null -> {
                 remember(context.getString(R.string.result_claude))
                 query = best
                 askClaude(best)
             }
             else -> {
-                remember(context.getString(R.string.result_search, best))
-                query = best
-                if (searchApps(apps.orEmpty(), best).isEmpty()) talk.say(context.getString(R.string.no_apps_found, best))
+                remember(context.getString(R.string.result_search, name ?: best))
+                query = name ?: best
+                if (name == null) talk.say(context.getString(R.string.no_apps_found, best))
             }
         }
     }
@@ -423,6 +459,9 @@ fun HomeScreen(
         settingUpClaude = false
         settingUpVoice = false
         showingRecent = false
+        choosingApp = null
+        teaching = null
+        showingLessons = false
         showingShortcuts = false
         showingSettings = false
         if (homePresses > 0) {
@@ -461,8 +500,32 @@ fun HomeScreen(
             onClose = { refused = null },
         )
     }
+    choosingApp?.let { choice ->
+        AppChoiceCard(
+            choice,
+            onChoose = {
+                heardApps.remember(choice.heard, it)
+                choosingApp = null
+                openUnlessBlocked(it)
+            },
+            onClose = { choosingApp = null },
+        )
+    }
     if (showingShortcuts) ShortcutCard(phone, onClose = { showingShortcuts = false })
-    if (showingRecent) RecentCommandsCard(recent, onClose = { showingRecent = false })
+    if (showingRecent) RecentCommandsCard(recent, lessons::add, onClose = { showingRecent = false })
+    teaching?.let {
+        TeachCard(
+            it,
+            lessons,
+            onSpeak = {
+                it.heard = null
+                listen()
+            },
+            onShowLessons = { showingLessons = true },
+            onClose = { teaching = null },
+        )
+    }
+    if (showingLessons) LessonsCard(lessons, onClose = { showingLessons = false })
     if (settingUpVoice) VoiceSettingsCard(voice, speech, onClose = { settingUpVoice = false })
     if (settingUpClaude) ClaudeSettingsCard(claude, onClose = { settingUpClaude = false })
     if (editingPeople) PeopleCard(people, onClose = { editingPeople = false })
@@ -498,6 +561,7 @@ fun HomeScreen(
                 R.string.playlists to { editingPlaylists = true },
                 R.string.reminders to plans.showReminders,
                 R.string.voice to { settingUpVoice = true },
+                R.string.teach to { teaching = Teaching(practiceSentences(context, people, places, use.dock(apps.orEmpty()))) },
                 R.string.open_from_any_app to { showingShortcuts = true },
                 R.string.claude to { settingUpClaude = true },
                 R.string.recent_commands to { showingRecent = true },
@@ -576,6 +640,13 @@ fun HomeScreen(
         }
     }
 }
+
+/** Starts with the user's own people and places, since names are what a phone hears wrongly most often. */
+private fun practiceSentences(context: Context, people: People, places: Places, apps: List<InstalledApp>): List<String> =
+    people.all.take(4).map { context.getString(R.string.practice_call, it.name.replaceFirstChar(Char::lowercase).takeIf { name -> name.startsWith("my ") } ?: it.name) } +
+        places.all.take(2).map { context.getString(R.string.practice_navigate, it.name) } +
+        apps.map { context.getString(R.string.suggest_open, it.label) } +
+        context.resources.getStringArray(R.array.practice)
 
 private fun Command.suggestion(context: Context) = when (this) {
     is Call -> context.getString(R.string.suggest_call, who)

@@ -35,8 +35,9 @@ class Talk(
     private val speaker: Speaker,
     private val settings: VoiceSettings,
     private val scope: CoroutineScope,
+    correct: (options: List<String>) -> List<String> = { it },
 ) {
-    private val ear = Ear(speech, settings)
+    private val ear = Ear(speech, settings, correct)
     private var saying: Job? = null
 
     /** True from a spoken command until the user types one or leaves the app. */
@@ -51,11 +52,19 @@ class Talk(
     /** What runs the user's words if they are a new command, or null if they are not one. */
     var commandIn: (options: List<String>) -> (() -> Unit)? = { null }
 
+    /** Whether the newest command was spoken, also when replies are not read aloud. */
+    var wasSpoken = false
+        private set
+
     fun commandWasSpoken() {
+        wasSpoken = true
         active = settings.speakReplies
     }
 
-    fun commandWasTyped() = quiet()
+    fun commandWasTyped() {
+        wasSpoken = false
+        quiet()
+    }
 
     fun quiet() {
         active = false
@@ -104,9 +113,14 @@ class Talk(
 }
 
 @Composable
-fun rememberTalk(speech: SpeechInput, speaker: Speaker, settings: VoiceSettings): Talk {
+fun rememberTalk(
+    speech: SpeechInput,
+    speaker: Speaker,
+    settings: VoiceSettings,
+    correct: (options: List<String>) -> List<String>,
+): Talk {
     val scope = rememberCoroutineScope()
-    val talk = remember(speech, speaker) { Talk(speech, speaker, settings, scope) }
+    val talk = remember(speech, speaker) { Talk(speech, speaker, settings, scope, correct) }
     LifecycleResumeEffect(talk) { onPauseOrDispose { talk.leave() } }
     return talk
 }

@@ -258,6 +258,42 @@
     <string name="offline_not_downloaded">Offline voice: not downloaded</string>
     <string name="offline_not_offered">Offline voice: this phone doesn’t offer it for this language</string>
     <string name="offline_unknown">Offline voice: this phone doesn’t say</string>
+    <string name="names_online">Help online voice with names</string>
+    <string name="names_online_detail">Sends the names in your contacts, family list, places and apps, and what you taught Jarvis, to the company that makes your phone’s speech service. No numbers or addresses. Off unless you turn it on.</string>
+    <string name="which_app">Which app did you mean?</string>
+    <string name="which_app_detail">These sound alike. Jarvis will remember your choice for “%1$s”.</string>
+    <string name="which_app_spoken">Did you mean %1$s? Tap one, and I’ll remember it.</string>
+    <string name="teach">Teach Jarvis my voice</string>
+    <string name="teach_detail">Say a sentence, and Jarvis remembers how your phone hears it. Everything stays on this phone, and no sound is kept.</string>
+    <string name="teach_say">Say “%1$s”</string>
+    <string name="teach_own">Or write your own sentence</string>
+    <string name="teach_speak">Speak</string>
+    <string name="teach_again">Try again</string>
+    <string name="teach_skip">Skip</string>
+    <string name="teach_next">Next sentence</string>
+    <string name="teach_remember">Remember this</string>
+    <string name="teach_right">Jarvis understands this ✓</string>
+    <string name="teach_wrong">Jarvis would get this wrong. If you said the sentence above, tap “Remember this”. If not, tap “Try again”.</string>
+    <string name="teach_saved">Jarvis will remember this ✓</string>
+    <string name="teach_refused">Jarvis doesn’t keep this. A lesson needs different words, and can’t be a plain yes or no, or look like banking, passwords or patient details.</string>
+    <string name="teach_show">What Jarvis has learned (%1$d)</string>
+    <string name="practice_call">Call %1$s</string>
+    <string name="practice_navigate">Navigate to %1$s</string>
+    <string-array name="practice">
+        <item>Remind me to drink water in 10 minutes</item>
+        <item>Add milk to my shopping list</item>
+        <item>Play Arijit Singh</item>
+        <item>What’s my battery level</item>
+        <item>Turn on the torch</item>
+    </string-array>
+    <string name="lessons">What Jarvis has learned</string>
+    <string name="lessons_detail">Each line has what the phone hears, then what you mean. Change or remove a line if Jarvis learned it wrongly. This list stays on your phone.</string>
+    <string name="lessons_list">For example: call pria = call Priya</string>
+    <string name="lessons_unclear">These lines need “heard = meant”, and can’t be a plain yes or no, or look like banking, passwords or patient details:\n%1$s</string>
+    <string name="heard_wrong">Heard wrongly? Teach Jarvis</string>
+    <string name="what_did_you_say">What did you say?</string>
+    <string name="you_said">What I really said</string>
+    <string name="fix_detail">Next time, Jarvis will take what it heard to mean this.</string>
     <string name="recent_commands">Recent commands</string>
     <string name="recent_detail">The last 20 commands, kept only on this phone. They can include names and message words. Commands that look like banking, passwords or patient details are left out, but Jarvis can’t catch them all.</string>
     <string name="recent_empty">Nothing yet. Speak or type a command first.</string>
