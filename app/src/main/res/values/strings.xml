@@ -264,7 +264,7 @@
     <string name="which_app_detail">These sound alike. Jarvis will remember your choice for “%1$s”.</string>
     <string name="which_app_spoken">Did you mean %1$s? Tap one, and I’ll remember it.</string>
     <string name="teach">Teach Jarvis my voice</string>
-    <string name="teach_detail">Say a sentence, and Jarvis remembers how your phone hears it. Everything stays on this phone, and no sound is kept.</string>
+    <string name="teach_detail">Say a sentence, and Jarvis remembers how your phone hears it. Jarvis keeps only the words, on this phone. The sound goes where your Voice settings allow.</string>
     <string name="teach_say">Say “%1$s”</string>
     <string name="teach_own">Or write your own sentence</string>
     <string name="teach_speak">Speak</string>
@@ -287,7 +287,7 @@
         <item>Turn on the torch</item>
     </string-array>
     <string name="lessons">What Jarvis has learned</string>
-    <string name="lessons_detail">Each line has what the phone hears, then what you mean. Change or remove a line if Jarvis learned it wrongly. This list stays on your phone.</string>
+    <string name="lessons_detail">Each line has what the phone hears, then what you mean. Change or remove a line if Jarvis learned it wrongly. The list stays on your phone, unless you turn on “Help online voice with names”.</string>
     <string name="lessons_list">For example: call pria = call Priya</string>
     <string name="lessons_unclear">These lines need “heard = meant”, and can’t be a plain yes or no, or look like banking, passwords or patient details:\n%1$s</string>
     <string name="heard_wrong">Heard wrongly? Teach Jarvis</string>
