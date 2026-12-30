@@ -7,6 +7,8 @@ import com.automateandroid.brain.Answer
 import com.automateandroid.brain.BrainProblem
 import com.automateandroid.brain.ClaudeModel
 import com.automateandroid.brain.LooseBrain
+import com.automateandroid.brain.Polish
+import com.automateandroid.brain.Reworded
 import com.automateandroid.claude.ClaudeSettings
 import java.time.LocalDateTime
 
@@ -14,6 +16,7 @@ import java.time.LocalDateTime
 class FakeClaude(key: String? = null, var answer: Answer = Answer.NotUnderstood("")) : ClaudeSettings {
     var key by mutableStateOf(key)
     val sent = mutableListOf<String>()
+    var reworded: Reworded = Reworded.Done("better")
     var keyProblem: BrainProblem? = null
 
     override val hasKey get() = key != null
@@ -31,6 +34,11 @@ class FakeClaude(key: String? = null, var answer: Answer = Answer.NotUnderstood(
         override suspend fun understand(words: String, now: LocalDateTime, timeZone: String): Answer {
             sent += words
             return answer
+        }
+
+        override suspend fun reword(rough: String, polish: Polish): Reworded {
+            sent += "$rough / ${polish.language} / ${polish.tone}"
+            return reworded
         }
 
         override suspend fun problemWithKey() = keyProblem

@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.automateandroid.R
+import com.automateandroid.brain.MessageCommand
 import com.automateandroid.brain.PersonCommand
 import com.automateandroid.look.AnswerRing
 import com.automateandroid.look.Glass
@@ -52,8 +54,15 @@ import kotlinx.coroutines.launch
 
 private data class AgreedSms(val entry: PhoneEntry, val text: String)
 
-/** [start] is given the ways a command could have been heard. [confirmCall] asks before it calls. */
-class PersonActions(val start: (options: List<PersonCommand>) -> Unit, val confirmCall: (PhoneEntry) -> Unit)
+/**
+ * [start] is given the ways a command could have been heard. [confirmCall] asks before it calls.
+ * [message] opens a finished message to someone, for the user to send.
+ */
+class PersonActions(
+    val start: (options: List<PersonCommand>) -> Unit,
+    val confirmCall: (PhoneEntry) -> Unit,
+    val message: (MessageCommand, PhoneEntry) -> Unit,
+)
 
 /**
  * Shows the cards for commands about a person and returns what starts one. Permissions are asked for here, the first time each is needed.
@@ -68,10 +77,12 @@ fun rememberPersonActions(
     homePresses: Int,
     onAskClaude: (() -> Unit)?,
     onGuessPicked: (heard: String, name: String) -> Unit,
+    onPolish: (PhoneEntry, MessageCommand) -> Unit,
 ): PersonActions {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val flow = remember(phone) { ActionFlow(phone, people, ready) }
+    val latestOnPolish by rememberUpdatedState(onPolish)
+    val flow = remember(phone) { ActionFlow(phone, people, ready) { entry, command -> latestOnPolish(entry, command) } }
     var waitingOptions by remember { mutableStateOf<List<PersonCommand>?>(null) }
     var agreedNumber by remember { mutableStateOf<String?>(null) }
     var agreedSms by remember { mutableStateOf<AgreedSms?>(null) }
@@ -211,7 +222,7 @@ fun rememberPersonActions(
             askContacts.launch(Manifest.permission.READ_CONTACTS)
         }
     }
-    return PersonActions(::start, flow::confirmCall)
+    return PersonActions(::start, flow::confirmCall, flow::choose)
 }
 
 @Composable

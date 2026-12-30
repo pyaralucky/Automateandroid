@@ -43,6 +43,17 @@ object PhoneRules {
     /** Null when the text is not a command these rules know. */
     fun understand(text: String): Command? {
         val words = text.trim().replace(politeStart, "")
+        PolishRules.split(words)?.let { (plain, polish) ->
+            when (val message = understandPlain(plain)) {
+                is Sms -> return message.copy(polish = polish)
+                is WhatsApp -> return message.copy(polish = polish)
+                else -> Unit
+            }
+        }
+        return understandPlain(words)
+    }
+
+    private fun understandPlain(words: String): Command? {
         if (emergency.matches(words.replace(politeEnd, ""))) return Emergency
         RoutineRules.understand(words.replace(politeEnd, ""))?.let { return it }
         ReminderRules.understand(words.replace(politeEnd, ""))?.let { return it }

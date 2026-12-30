@@ -76,12 +76,13 @@ class Talk(
         active = false
     }
 
-    fun say(text: String) {
+    /** [language] is only needed for text in another language than the user speaks to Jarvis. */
+    fun say(text: String, language: String? = null) {
         if (!active) return
         val before = saying
         saying = scope.launch {
             before?.join()
-            speaker.speak(text, settings.language.tag())
+            speaker.speak(text, language ?: settings.language.tag())
         }
     }
 

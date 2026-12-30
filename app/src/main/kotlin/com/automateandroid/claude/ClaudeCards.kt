@@ -99,7 +99,7 @@ fun rememberClaude(
 }
 
 @StringRes
-private fun BrainProblem.title() = when (this) {
+internal fun BrainProblem.title() = when (this) {
     BrainProblem.NoInternet -> R.string.claude_no_internet
     BrainProblem.KeyRefused -> R.string.claude_key_refused
     BrainProblem.NoCredit -> R.string.claude_no_credit

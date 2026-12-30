@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.automateandroid.brain.Call
+import com.automateandroid.brain.MessageCommand
 import com.automateandroid.brain.PersonCommand
 import com.automateandroid.brain.Sms
 import com.automateandroid.brain.WhatsApp
@@ -41,7 +42,12 @@ private val joiner = Regex("""^(?:that|to)\s+""", RegexOption.IGNORE_CASE)
  * confirm card. WhatsApp and the messages app open at once, because nothing is sent until the
  * user taps send there.
  */
-class ActionFlow(private val phone: PhoneControl, private val people: People, private val ready: ReadyMessages) {
+class ActionFlow(
+    private val phone: PhoneControl,
+    private val people: People,
+    private val ready: ReadyMessages,
+    private val onPolish: (PhoneEntry, MessageCommand) -> Unit = { _, _ -> },
+) {
     var card by mutableStateOf<ActionCard?>(null)
         private set
 
@@ -66,6 +72,11 @@ class ActionFlow(private val phone: PhoneControl, private val people: People, pr
     }
 
     fun choose(command: PersonCommand, entry: PhoneEntry) {
+        if (command is MessageCommand && command.polish != null) {
+            card = null
+            onPolish(entry, command)
+            return
+        }
         card = when (command) {
             is Call -> ActionCard.ConfirmCall(entry)
             is Sms -> when {
@@ -121,8 +132,8 @@ class ActionFlow(private val phone: PhoneControl, private val people: People, pr
     /** "Text Ravi I'm late" has no "saying", so these are the ways the name could end and the message begin. */
     private fun splits(command: PersonCommand): List<PersonCommand> {
         val withText: (who: String, text: String) -> PersonCommand = when {
-            command is Sms && command.text.isEmpty() -> ::Sms
-            command is WhatsApp && command.text.isEmpty() -> ::WhatsApp
+            command is Sms && command.text.isEmpty() -> { who, text -> Sms(who, text, command.polish) }
+            command is WhatsApp && command.text.isEmpty() -> { who, text -> WhatsApp(who, text, command.polish) }
             else -> return emptyList()
         }
         val words = command.who.split(' ').filter { it.isNotEmpty() }

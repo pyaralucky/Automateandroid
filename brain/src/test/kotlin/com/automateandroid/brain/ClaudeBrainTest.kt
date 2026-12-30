@@ -76,6 +76,28 @@ class ClaudeBrainTest {
         assertEquals(listOf("Bearer sk-ant-api03-test"), headers.single().entries.firstOrNull { it.key.equals("Authorization", true) }?.value)
     }
 
+    private fun reword(answer: String, polish: Polish = Polish(MessageLanguage.Odia), stop: String = "end_turn"): Reworded {
+        reply = json.writeValueAsString(
+            mapOf(
+                "id" to "msg_1", "type" to "message", "role" to "assistant", "model" to "claude-opus-5-6", "stop_reason" to stop, "stop_sequence" to null,
+                "content" to listOf(mapOf("type" to "text", "text" to answer, "citations" to null)),
+                "usage" to mapOf("input_tokens" to 1, "output_tokens" to 1),
+            ),
+        )
+        return runBlocking { brain().use { it.reword("I'm late", polish) } }
+    }
+
+    @Test fun `a message is worded better from the rough words alone`() {
+        assertEquals(Reworded.Done("ମୋର ଡେରି ହେବ"), reword("""{"message":"ମୋର ଡେରି ହେବ"}"""))
+        val request = requests.single()
+        val asked = request["messages"][0].toString()
+        assertTrue(asked, "Language: Odia\\nTone: polite and respectful\\nRough message: I'm late" in asked)
+        assertEquals(listOf("message"), request["output_config"]["format"]["schema"]["required"].map { it.asText() })
+        assertEquals(Reworded.Failed(BrainProblem.Other), reword("""{"message":" "}"""))
+        assertEquals(Reworded.Failed(BrainProblem.Other), reword("oops"))
+        assertEquals(Reworded.Failed(BrainProblem.Declined), reword("""{"message":"x"}""", stop = "refusal"))
+    }
+
     @Test fun `Haiku is asked without a fallback`() {
         ask("end_turn", "action" to "none", model = ClaudeModel.Haiku)
         assertFalse(requests.single().has("fallbacks"))

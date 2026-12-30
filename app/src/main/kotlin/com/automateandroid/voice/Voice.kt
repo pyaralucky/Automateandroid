@@ -194,7 +194,7 @@ private fun Listening(card: VoiceCard.Listening, sentence: String?, loudness: ()
             }
             if (sentence == null) {
                 Text(stringResource(R.string.you_can_say), style = MaterialTheme.typography.titleSmall)
-                listOf(R.string.example_remind, R.string.example_text, R.string.example_directions).forEach {
+                listOf(R.string.example_remind, R.string.example_text, R.string.example_polite, R.string.example_directions).forEach {
                     Text(stringResource(it), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

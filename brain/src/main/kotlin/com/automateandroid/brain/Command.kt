@@ -12,10 +12,22 @@ sealed interface PersonCommand : Command {
 
 data class Call(override val who: String) : PersonCommand
 
-/** [text] is empty when the user gave no message yet. */
-data class Sms(override val who: String, val text: String) : PersonCommand
+/** [text] is empty when the user gave no message yet. With [polish], it is only a rough version for Claude to word better. */
+sealed interface MessageCommand : PersonCommand {
+    val text: String
+    val polish: Polish?
+}
 
-data class WhatsApp(override val who: String, val text: String) : PersonCommand
+data class Sms(override val who: String, override val text: String, override val polish: Polish? = null) : MessageCommand
+
+data class WhatsApp(override val who: String, override val text: String, override val polish: Polish? = null) : MessageCommand
+
+/** How a message should be worded. Without a [language], it stays in the one the user spoke. */
+data class Polish(val language: MessageLanguage? = null, val tone: MessageTone = MessageTone.Polite)
+
+enum class MessageLanguage { English, Hindi, Odia }
+
+enum class MessageTone { Polite, Friendly, Short }
 
 data class OpenApp(val name: String) : Command
 

@@ -57,6 +57,7 @@ import com.automateandroid.brain.DailyCommand
 import com.automateandroid.brain.Emergency
 import com.automateandroid.brain.Forget
 import com.automateandroid.brain.ListName
+import com.automateandroid.brain.MessageCommand
 import com.automateandroid.brain.Navigate
 import com.automateandroid.brain.OpenApp
 import com.automateandroid.brain.Period
@@ -85,11 +86,13 @@ import com.automateandroid.look.Glass
 import com.automateandroid.look.ScreenPadding
 import com.automateandroid.look.WideButton
 import com.automateandroid.look.backdrop
+import com.automateandroid.message.rememberBetterMessages
 import com.automateandroid.note.FoundNotesCard
 import com.automateandroid.note.Notes
 import com.automateandroid.note.NotesCard
 import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.PhoneControl
+import com.automateandroid.phone.PhoneEntry
 import com.automateandroid.phone.Speaker
 import com.automateandroid.phone.SpeechInput
 import com.automateandroid.phone.isMusicLink
@@ -161,6 +164,7 @@ fun HomeScreen(
     var settingUpClaude by remember { mutableStateOf(false) }
     // What to ask Claude if no contact matches. Null when the command came from Claude.
     var spokenWords by remember { mutableStateOf<String?>(null) }
+    var wordBetter by remember { mutableStateOf<((PhoneEntry, MessageCommand) -> Unit)?>(null) }
     var askAgain by remember { mutableStateOf<((String) -> Unit)?>(null) }
     val lessons = remember { Lessons(context) }
     var teaching by remember { mutableStateOf<Teaching?>(null) }
@@ -192,6 +196,7 @@ fun HomeScreen(
         talk,
         homePresses,
         onAskClaude = spokenWords?.takeIf { claude.hasKey }?.let { words -> { askAgain?.invoke(words) } },
+        onPolish = { entry, command -> wordBetter?.invoke(entry, command) },
         onGuessPicked = { heard, name -> if (talk.wasSpoken) lessons.add(heard, name) },
     )
     val plans = rememberPlans(
@@ -371,6 +376,7 @@ fun HomeScreen(
         run(listOf(it), words = null)
     }
     askAgain = askClaude
+    wordBetter = rememberBetterMessages(claude, talk, homePresses, onOpenSettings = { settingUpClaude = true }, onSend = act.message)
 
     fun runSpoken(options: List<String>, commands: List<Command>) {
         recent.add(RecentCommand(options.first(), spoken = true, options.drop(1).take(3), commands.first().suggestion(context)))
@@ -656,8 +662,8 @@ private fun practiceSentences(context: Context, people: People, places: Places, 
 
 private fun Command.suggestion(context: Context) = when (this) {
     is Call -> context.getString(R.string.suggest_call, who)
-    is Sms -> context.getString(R.string.suggest_sms, who)
-    is WhatsApp -> context.getString(R.string.suggest_whatsapp, who)
+    is Sms -> context.getString(if (polish == null) R.string.suggest_sms else R.string.suggest_better, who)
+    is WhatsApp -> context.getString(if (polish == null) R.string.suggest_whatsapp else R.string.suggest_better, who)
     is OpenApp -> context.getString(R.string.suggest_open, name)
     is Remind -> at?.next(LocalDateTime.now())?.let { context.getString(R.string.suggest_remind_at, context.dayAndTime(it, at?.repeat()), what) }
         ?: context.getString(R.string.suggest_remind, what)

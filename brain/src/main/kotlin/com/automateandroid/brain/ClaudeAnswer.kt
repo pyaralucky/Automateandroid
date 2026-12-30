@@ -38,6 +38,13 @@ internal object ClaudeAnswer {
         return if (command != null) Answer.Understood(command) else Answer.NotUnderstood(answer.field("reason").take(200))
     }
 
+    /** The reworded message, or null if there is none. */
+    fun message(text: String): String? = try {
+        json.readTree(text).field("message").ifEmpty { null }
+    } catch (_: JsonProcessingException) {
+        null
+    }
+
     private fun JsonNode.field(name: String) = path(name).asText("").trim()
 
     /** A number never comes from Claude: it was not sent one, so it could only be made up. */
