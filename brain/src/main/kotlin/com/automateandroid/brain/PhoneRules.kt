@@ -44,6 +44,7 @@ object PhoneRules {
     fun understand(text: String): Command? {
         val words = text.trim().replace(politeStart, "")
         if (emergency.matches(words.replace(politeEnd, ""))) return Emergency
+        RoutineRules.understand(words.replace(politeEnd, ""))?.let { return it }
         ReminderRules.understand(words.replace(politeEnd, ""))?.let { return it }
         val asked = words.replace(politeEnd, "")
         (ListRules.understand(asked) ?: SpendingRules.understand(asked) ?: MissedCallRules.understand(asked))?.let { return it }

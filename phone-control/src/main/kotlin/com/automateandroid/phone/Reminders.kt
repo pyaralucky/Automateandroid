@@ -20,11 +20,20 @@ private const val QUIET_CHANNEL = "reminders"
 private const val RING_CHANNEL = "ringing_reminders"
 private const val SHOW = "com.automateandroid.SHOW_REMINDER"
 private const val SNOOZE = "com.automateandroid.SNOOZE_REMINDER"
+private const val DONE = "com.automateandroid.DONE_REMINDER"
 private const val STOP = "com.automateandroid.STOP_REMINDER"
 /** Opens the app to carry out the command of a reminder's button. */
 const val RUN_REMINDER_COMMAND = "com.automateandroid.RUN_COMMAND"
 
 private const val SNOOZE_MILLIS = 10 * 60 * 1000L
+private const val MOST_TRIES = 6
+private const val QUIET_MILLIS = 60 * 60 * 1000L
+
+/** A quiet one that is later than this, for example because the phone was off, is left out. */
+private const val TOO_LATE_MILLIS = 30 * 60 * 1000L
+
+/** The group of the reminders that came back. They are deleted together with the one they came from. */
+private const val COMING_BACK = "coming_back"
 
 /** Keeps the reminders on the phone and shows each one as a notification when its time comes. */
 internal class Reminders(private val context: Context) {
@@ -44,18 +53,28 @@ internal class Reminders(private val context: Context) {
         emptyList()
     }
 
-    fun add(text: String, time: Long, repeat: Repeat? = null, buttons: List<ReminderButton> = emptyList(), group: String = "") {
+    fun add(
+        text: String,
+        time: Long,
+        repeat: Repeat? = null,
+        buttons: List<ReminderButton> = emptyList(),
+        group: String = "",
+        style: ReminderStyle = ReminderStyle.Normal,
+    ) = add(Reminder(0, text, time, repeat, buttons, group, style = style))
+
+    private fun add(new: Reminder) {
         // Never used twice, so a reminder cannot replace the notification of an earlier one.
         val id = store.getLong("next_id", 1)
         store.edit().putLong("next_id", id + 1).apply()
-        val reminder = Reminder(id, text, time, repeat, buttons, group)
+        val reminder = new.copy(id = id)
         save(all() + reminder)
         schedule(reminder)
     }
 
     fun delete(id: Long) {
-        save(all().filter { it.id != id })
-        alarms.cancel(broadcast(SHOW, id))
+        val (gone, kept) = all().partition { it.id == id || it.origin == id }
+        save(kept)
+        gone.forEach { alarms.cancel(broadcast(SHOW, it.id)) }
     }
 
     fun canShow(): Boolean {
@@ -75,17 +94,43 @@ internal class Reminders(private val context: Context) {
         if (canShow()) present(reminder)
         save(all().filter { it.id != id } + listOfNotNull(next))
         if (next != null) schedule(next)
+        if (reminder.style == ReminderStyle.UntilDone && canShow()) comeBack(reminder)
+    }
+
+    private fun comeBack(reminder: Reminder) {
+        // The next dose is here, so the earlier one no longer comes back.
+        forgetComingBack(reminder.key)
+        if (reminder.tries >= MOST_TRIES) return
+        add(
+            reminder.copy(
+                time = System.currentTimeMillis() + SNOOZE_MILLIS,
+                repeat = null,
+                group = COMING_BACK,
+                origin = reminder.key,
+                tries = reminder.tries + 1,
+            ),
+        )
+    }
+
+    private fun forgetComingBack(key: Long) = all().filter { it.origin == key }.forEach { delete(it.id) }
+
+    /** The user tapped Done. One that repeats still shows at its next time. */
+    fun done(key: Long) {
+        forgetComingBack(key)
+        stop(key)
     }
 
     private fun present(reminder: Reminder) {
-        if (!ringAloud || !RingService.start(context, reminder)) {
-            notifications.notify(reminder.id.toInt(), notification(reminder, rings = false))
+        val quiet = reminder.style == ReminderStyle.Quiet
+        if (quiet && System.currentTimeMillis() - reminder.time > TOO_LATE_MILLIS) return
+        if (quiet || !ringAloud || !RingService.start(context, reminder)) {
+            notifications.notify(reminder.key.toInt(), notification(reminder, rings = false))
         }
     }
 
     /** Shows [reminder] once more. One that repeats also goes on as before. */
     fun snooze(reminder: Reminder) {
-        stop(reminder.id)
+        stop(reminder.key)
         add(reminder.text, System.currentTimeMillis() + SNOOZE_MILLIS, buttons = reminder.buttons)
     }
 
@@ -96,7 +141,7 @@ internal class Reminders(private val context: Context) {
 
     /** Puts the reminder back without its Stop button, once it has rung long enough. */
     fun keepAfterRinging(reminder: Reminder) =
-        notifications.notify(reminder.id.toInt(), notification(reminder, rings = true, ringing = false))
+        notifications.notify(reminder.key.toInt(), notification(reminder, rings = true, ringing = false))
 
     fun notification(reminder: Reminder, rings: Boolean, ringing: Boolean = rings): Notification {
         val channel = if (rings) {
@@ -106,12 +151,13 @@ internal class Reminders(private val context: Context) {
             NotificationChannel(QUIET_CHANNEL, context.getString(R.string.reminders), NotificationManager.IMPORTANCE_HIGH)
         }
         notifications.createNotificationChannel(channel)
-        val stop = broadcast(STOP, reminder.id)
-        val snooze = Notification.Action.Builder(
-            null,
-            context.getString(R.string.snooze),
-            broadcast(SNOOZE, reminder.id, reminder),
-        ).build()
+        val stop = broadcast(STOP, reminder.key)
+        // One that comes back until it is done needs no button for coming back.
+        val last = if (reminder.style == ReminderStyle.UntilDone) {
+            Notification.Action.Builder(null, context.getString(R.string.done), broadcast(DONE, reminder.key)).build()
+        } else {
+            Notification.Action.Builder(null, context.getString(R.string.snooze), broadcast(SNOOZE, reminder.key, reminder)).build()
+        }
         return Notification.Builder(context, channel.id)
             .setSmallIcon(R.drawable.ic_reminder)
             .setContentTitle(reminder.text)
@@ -124,7 +170,9 @@ internal class Reminders(private val context: Context) {
             .setShowWhen(true)
             .setAutoCancel(true)
             .setContentIntent(openApp())
-            .setOnlyAlertOnce(true)
+            // One that comes back has to be heard again.
+            .setOnlyAlertOnce(rings || reminder.tries == 0)
+            .apply { if (reminder.style == ReminderStyle.Quiet) setTimeoutAfter(QUIET_MILLIS) }
             .setDeleteIntent(stop)
             .apply {
                 if (ringing) addAction(Notification.Action.Builder(null, context.getString(R.string.stop), stop).build())
@@ -134,10 +182,10 @@ internal class Reminders(private val context: Context) {
             // A notification has room for three buttons, so the later ones may be left out.
             .apply {
                 reminder.buttons.forEachIndexed { place, button ->
-                    addAction(Notification.Action.Builder(null, button.label, run(reminder.id, place, button.command)).build())
+                    addAction(Notification.Action.Builder(null, button.label, run(reminder.key, place, button.command)).build())
                 }
             }
-            .addAction(snooze)
+            .addAction(last)
             .build()
     }
 
@@ -179,10 +227,10 @@ internal class Reminders(private val context: Context) {
 
 private fun Reminder.toJson(): JSONObject = JSONObject()
     .put("id", id).put("text", text).put("time", time).put("start", start).put("group", group)
-    .put("repeat", repeat?.name)
+    .put("repeat", repeat?.name).put("style", style.name).put("origin", origin).put("tries", tries)
     .put("buttons", JSONArray(buttons.map { JSONObject().put("label", it.label).put("command", it.command) }))
 
-/** Ones saved by an older version have only the first three fields. */
+/** Ones saved by an older version lack the later fields. */
 private fun JSONObject.toReminder(): Reminder {
     val buttons = optJSONArray("buttons") ?: JSONArray()
     return Reminder(
@@ -193,6 +241,9 @@ private fun JSONObject.toReminder(): Reminder {
         List(buttons.length()) { place -> buttons.getJSONObject(place).let { ReminderButton(it.getString("label"), it.getString("command")) } },
         optString("group"),
         optLong("start", getLong("time")),
+        ReminderStyle.entries.find { it.name == optString("style") } ?: ReminderStyle.Normal,
+        optLong("origin"),
+        optInt("tries"),
     )
 }
 
@@ -207,6 +258,7 @@ class ReminderReceiver : BroadcastReceiver() {
         when (intent.action) {
             SHOW -> if (id != null) reminders.show(id)
             SNOOZE -> intent.reminder()?.let(reminders::snooze)
+            DONE -> if (id != null) reminders.done(id)
             STOP -> if (id != null) reminders.stop(id)
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> reminders.scheduleAll()
         }

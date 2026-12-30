@@ -1,5 +1,6 @@
 package com.automateandroid.brain
 
+import java.time.LocalTime
 import java.time.MonthDay
 
 /** Understands short answers to a question that Jarvis asked. [options] are ways one answer could have been heard, best first. */
@@ -43,6 +44,12 @@ object Answers {
 
     /** A date as people write it, such as "5 March 1990" or "5/3". The year does not matter. */
     fun date(text: String): MonthDay? = ReminderRules.date(text)
+
+    /** When something is due each month or year, such as "the 10th of every month" or "15 March". Null with a year in it. */
+    fun due(text: String): Day? = RoutineRules.due(text)
+
+    /** A time of day that can only mean one thing. "9" could be morning or evening, so it is null. */
+    fun clock(text: String): LocalTime? = RoutineRules.clock(text)
 
     private fun verdict(option: String): Boolean? = option.tidy().let {
         when {

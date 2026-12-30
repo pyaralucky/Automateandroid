@@ -13,6 +13,7 @@ import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.PhoneEntry
 import com.automateandroid.phone.Reminder
 import com.automateandroid.phone.ReminderButton
+import com.automateandroid.phone.ReminderStyle
 import com.automateandroid.phone.Repeat
 import com.automateandroid.phone.Screenshot
 import com.automateandroid.phone.SmsResult
@@ -88,8 +89,8 @@ class FakePhone(private val contacts: List<PhoneEntry> = emptyList()) : PhoneCon
 
     override fun reminders() = reminders.sortedBy { it.time }
     private var lastId = 0L
-    override fun addReminder(text: String, time: Long, repeat: Repeat?, buttons: List<ReminderButton>, group: String) {
-        reminders += Reminder(++lastId, text, time, repeat, buttons, group)
+    override fun addReminder(text: String, time: Long, repeat: Repeat?, buttons: List<ReminderButton>, group: String, style: ReminderStyle) {
+        reminders += Reminder(++lastId, text, time, repeat, buttons, group, style = style)
     }
     override fun closeReminder(id: Long) {
         log.add("close reminder $id")

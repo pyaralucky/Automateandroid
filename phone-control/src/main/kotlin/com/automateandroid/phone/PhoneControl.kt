@@ -22,6 +22,12 @@ enum class SmsResult { Sent, Failed, Unknown }
 
 enum class Repeat { Daily, Weekdays, Weekly, Monthly, Yearly }
 
+/**
+ * An [UntilDone] one comes back every ten minutes, for an hour at most, until the user taps Done.
+ * A [Quiet] one never rings, and goes away by itself.
+ */
+enum class ReminderStyle { Normal, UntilDone, Quiet }
+
 /** A button on a reminder. It opens this app with [command], which still asks before it calls or sends anything. */
 data class ReminderButton(val label: String, val command: String)
 
@@ -37,7 +43,14 @@ data class Reminder(
     val buttons: List<ReminderButton> = emptyList(),
     val group: String = "",
     val start: Long = time,
+    val style: ReminderStyle = ReminderStyle.Normal,
+    /** For one that has come back: the reminder it began with, and how often it has come back. */
+    val origin: Long = 0,
+    val tries: Int = 0,
 ) {
+    /** The same for a reminder and those that came back from it, so that they share one notification. */
+    val key: Long get() = if (origin == 0L) id else origin
+
     /** The first time it shows after [moment], or null if there is none. */
     fun after(moment: Long): Long? {
         if (time > moment) return time
@@ -212,8 +225,10 @@ interface PhoneControl {
         repeat: Repeat? = null,
         buttons: List<ReminderButton> = emptyList(),
         group: String = "",
+        style: ReminderStyle = ReminderStyle.Normal,
     )
 
+    /** Also one that came back from it. */
     fun deleteReminder(id: Long)
 
     /** Takes away the sound and the notification of a reminder that the user has dealt with. */

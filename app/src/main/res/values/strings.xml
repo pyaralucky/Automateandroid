@@ -99,6 +99,22 @@
     <string name="help_text">I need help. Please call me.</string>
     <string name="help_here">I am here: %1$s</string>
     <string name="help_was_here">%1$d min ago I was here: %2$s</string>
+    <string name="routines">Medicine and water</string>
+    <string name="routines_detail">Write one on each line, with the times. A medicine rings, then comes back every 10 minutes for an hour until you tap Done. Water only shows a quiet notification. The list stays on your phone. It is for your own medicines, not for patients.</string>
+    <string name="routines_list">For example: Vitamin D - 9 am</string>
+    <string name="routines_unclear">These lines need a name, a dash and times with am or pm, like “BP tablet - 8 am, 8 pm” or “Water - every 2 hours, 8 am to 8 pm”:\n%1$s</string>
+    <string name="water">Water</string>
+    <plurals name="suggest_water">
+        <item quantity="one">Drink water every hour</item>
+        <item quantity="other">Drink water every %1$d hours</item>
+    </plurals>
+    <string name="bills">Bills and renewals</string>
+    <string name="bills_detail">Write one on each line, with the day it is due. Jarvis reminds you at 9 that morning, and once before: 3 days for a monthly bill, a week for a yearly one. Jarvis never pays anything.</string>
+    <string name="bills_list">For example: Electricity - 10</string>
+    <string name="bills_unclear">These lines need a name, a dash and a day like 10 or 15 March, without a year. Please leave out bank and card details:\n%1$s</string>
+    <string name="bill_soon">Due on %1$s: %2$s</string>
+    <string name="bill_today">Due today: %1$s</string>
+    <string name="suggest_bill">Reminder for %1$s, due on %2$s</string>
     <string name="shopping_list">Shopping list</string>
     <string name="todo_list">To-do list</string>
     <string name="shopping_empty">Nothing here yet. Say “add milk and eggs to my shopping list”.</string>

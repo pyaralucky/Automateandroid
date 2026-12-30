@@ -40,9 +40,9 @@ class RingService : Service() {
         val reminder = intent.reminder() ?: Reminder(0, "", 0)
         val notification = Reminders(applicationContext).notification(reminder, rings = true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(reminder.id.toInt(), notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
+            startForeground(reminder.key.toInt(), notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
         } else {
-            startForeground(reminder.id.toInt(), notification)
+            startForeground(reminder.key.toInt(), notification)
         }
         ringing = reminder
         ring()
@@ -102,7 +102,7 @@ class RingService : Service() {
 
         /** The user has dealt with the reminder [id]. Another one may go on ringing. */
         internal fun dismiss(id: Long) {
-            current?.takeIf { it.ringing?.id == id }?.end(keep = false)
+            current?.takeIf { it.ringing?.key == id }?.end(keep = false)
         }
 
         /** Ends the sound, but leaves the reminder to be read. */

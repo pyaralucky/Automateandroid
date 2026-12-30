@@ -31,10 +31,12 @@ import androidx.compose.ui.unit.dp
 import com.automateandroid.R
 import com.automateandroid.action.People
 import com.automateandroid.action.nameOrNumber
+import com.automateandroid.brain.AddBill
 import com.automateandroid.brain.AddToList
 import com.automateandroid.brain.CallBack
 import com.automateandroid.brain.ClearList
 import com.automateandroid.brain.DailyCommand
+import com.automateandroid.brain.DrinkWater
 import com.automateandroid.brain.ListName
 import com.automateandroid.brain.ShowList
 import com.automateandroid.brain.ShowMissedCalls
@@ -46,6 +48,7 @@ import com.automateandroid.phone.PhoneEntry
 import com.automateandroid.phone.isSameNumber
 import com.automateandroid.plan.dayAndTime
 import com.automateandroid.plan.local
+import com.automateandroid.plan.words
 import com.automateandroid.voice.Talk
 import java.time.LocalDate
 import kotlinx.coroutines.launch
@@ -64,7 +67,15 @@ private sealed interface DailyCard {
  * command. [onCall] has to ask the user before it calls.
  */
 @Composable
-fun rememberDaily(phone: PhoneControl, people: People, talk: Talk, homePresses: Int, onCall: (PhoneEntry) -> Unit): (DailyCommand) -> Unit {
+fun rememberDaily(
+    phone: PhoneControl,
+    people: People,
+    talk: Talk,
+    homePresses: Int,
+    onCall: (PhoneEntry) -> Unit,
+    onWater: (DrinkWater) -> Unit,
+    onBill: (AddBill) -> Unit,
+): (DailyCommand) -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val lists = remember { ListName.entries.associateWith { Items(context, it) } }
@@ -172,6 +183,8 @@ fun rememberDaily(phone: PhoneControl, people: People, talk: Talk, homePresses: 
                 val total = rupees(expenses.find(command.period, command.about).sumOf { it.paise })
                 talk.say(context.getString(R.string.spent_in, command.label(context), total))
             }
+            is DrinkWater -> onWater(command)
+            is AddBill -> onBill(command)
             CallBack, ShowMissedCalls -> if (context.checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) {
                 missedCalls(command)
             } else {
@@ -209,6 +222,8 @@ internal fun DailyCommand.label(context: Context): String = when (this) {
         val time = context.getString(period.title)
         if (about.isEmpty()) context.getString(R.string.expenses_in, time) else context.getString(R.string.expenses_on_in, about, time)
     }
+    is DrinkWater -> context.resources.getQuantityString(R.plurals.suggest_water, hours, hours)
+    is AddBill -> context.getString(R.string.suggest_bill, name, day.words())
     CallBack -> context.getString(R.string.suggest_call_back)
     ShowMissedCalls -> context.getString(R.string.missed_calls)
 }

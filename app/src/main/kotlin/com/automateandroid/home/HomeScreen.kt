@@ -89,8 +89,12 @@ import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.Speaker
 import com.automateandroid.phone.SpeechInput
 import com.automateandroid.phone.isMusicLink
+import com.automateandroid.plan.Bills
+import com.automateandroid.plan.BillsCard
 import com.automateandroid.plan.Birthdays
 import com.automateandroid.plan.BirthdaysCard
+import com.automateandroid.plan.Routines
+import com.automateandroid.plan.RoutinesCard
 import com.automateandroid.plan.day
 import com.automateandroid.plan.dayAndTime
 import com.automateandroid.plan.rememberPlans
@@ -152,6 +156,10 @@ fun HomeScreen(
     var editingPlaces by remember { mutableStateOf(false) }
     val birthdays = remember { Birthdays(context) }
     var editingBirthdays by remember { mutableStateOf(false) }
+    val routines = remember { Routines(context) }
+    var editingRoutines by remember { mutableStateOf(false) }
+    val bills = remember { Bills(context) }
+    var editingBills by remember { mutableStateOf(false) }
     val playlists = remember { Playlists(context) }
     var editingPlaylists by remember { mutableStateOf(false) }
     val notes = remember { Notes(context) }
@@ -168,7 +176,6 @@ fun HomeScreen(
         homePresses,
         onAskClaude = spokenWords?.takeIf { claude.hasKey }?.let { words -> { askAgain?.invoke(words) } },
     )
-    val daily = rememberDaily(phone, people, talk, homePresses, onCall = act.confirmCall)
     val plans = rememberPlans(
         phone,
         talk,
@@ -176,18 +183,38 @@ fun HomeScreen(
         onAskClaude = spokenWords?.takeIf { claude.hasKey }?.let { words -> { askAgain?.invoke(words) } },
         onChanged = { plansChanged++ },
     )
+    /** Shows [message], and says it after a spoken command. */
+    fun tell(message: String) {
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        talk.say(message)
+    }
+
+    val daily = rememberDaily(
+        phone,
+        people,
+        talk,
+        homePresses,
+        onCall = act.confirmCall,
+        onWater = {
+            routines.setWater(it, context.getString(R.string.water))
+            plans.setRoutines(routines.all)
+            tell(it.label(context))
+        },
+        onBill = {
+            if (bills.add(it.name, it.day)) {
+                plans.setBills(bills.all)
+                tell(it.label(context))
+            } else {
+                tell(context.getString(R.string.note_refused))
+            }
+        },
+    )
     val shown = remember(apps, query) { apps?.let { searchApps(it, query) } }
 
     fun clearSearch() {
         query = ""
         showingApps = false
         focus.clearFocus()
-    }
-
-    /** Shows [message], and says it after a spoken command. */
-    fun tell(message: String) {
-        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-        talk.say(message)
     }
 
     fun open(app: InstalledApp) {
@@ -384,6 +411,8 @@ fun HomeScreen(
         editingPlaces = false
         editingReady = false
         editingBirthdays = false
+        editingRoutines = false
+        editingBills = false
         editingPlaylists = false
         editingNotes = false
         foundNotes = emptyList()
@@ -443,6 +472,10 @@ fun HomeScreen(
     if (editingBirthdays) {
         BirthdaysCard(birthdays, onSaved = { plans.setBirthdays(birthdays.all) }, onClose = { editingBirthdays = false })
     }
+    if (editingRoutines) {
+        RoutinesCard(routines, onSaved = { plans.setRoutines(routines.all) }, onClose = { editingRoutines = false })
+    }
+    if (editingBills) BillsCard(bills, onSaved = { plans.setBills(bills.all) }, onClose = { editingBills = false })
     if (editingBlocked) BlockedAppsCard(apps.orEmpty(), blocked, onClose = { editingBlocked = false })
 
     if (showingSettings) {
@@ -453,6 +486,8 @@ fun HomeScreen(
                 R.string.places to { editingPlaces = true },
                 R.string.ready to { editingReady = true },
                 R.string.birthdays to { editingBirthdays = true },
+                R.string.routines to { editingRoutines = true },
+                R.string.bills to { editingBills = true },
                 R.string.shopping_list to { daily(ShowList(ListName.Shopping)) },
                 R.string.todo_list to { daily(ShowList(ListName.ToDo)) },
                 R.string.expenses to { daily(ShowSpending(Period.ThisMonth)) },

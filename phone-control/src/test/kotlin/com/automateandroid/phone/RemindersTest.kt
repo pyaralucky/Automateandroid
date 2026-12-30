@@ -44,17 +44,23 @@ class RemindersTest {
     private fun receive(intent: Intent) = ReminderReceiver().onReceive(app, intent)
 
     /** What the phone does when the time has come. */
-    private fun ring(alarm: ShadowAlarmManager.ScheduledAlarm = alarms.scheduledAlarms.first()) = receive(shadowOf(alarm.operation).savedIntent)
+    private fun ring(alarm: ShadowAlarmManager.ScheduledAlarm = alarms.scheduledAlarms.first()) {
+        val intent = shadowOf(alarm.operation).savedIntent
+        // One that has gone off is no longer set.
+        app.getSystemService(AlarmManager::class.java).cancel(alarm.operation!!)
+        receive(intent)
+    }
 
     @Test fun `each reminder gets its own exact alarm and is shown once`() {
         phone.addReminder("call Ravi", later)
         phone.addReminder("pay rent", later + 1)
         assertEquals(listOf(later, later + 1), alarms.scheduledAlarms.map { it.triggerAtMs })
         assertTrue(alarms.scheduledAlarms.all { it.alarmClockInfo != null })
-        ring()
+        val first = alarms.scheduledAlarms.first()
+        ring(first)
         assertEquals("call Ravi", notifications.allNotifications.single().extras.getString(Notification.EXTRA_TITLE))
         assertEquals(listOf("pay rent"), phone.reminders().map { it.text })
-        ring()
+        ring(first)
         assertEquals(1, notifications.allNotifications.size)
     }
 
@@ -139,6 +145,48 @@ class RemindersTest {
         phone.addReminder("call Ravi", later)
         notifications.setNotificationsEnabled(false)
         ring()
+        assertEquals(1, phone.reminders().size)
+    }
+
+    private fun shown() = notifications.allNotifications.map { it.extras.getString(Notification.EXTRA_TITLE) }
+
+    @Test fun `medicine comes back until it is done`() {
+        phone.addReminder("BP tablet", later, Repeat.Daily, style = ReminderStyle.UntilDone)
+        ring()
+        assertEquals(listOf("Done"), actions())
+        val (again, tomorrow) = phone.reminders()
+        assertTrue(again.time - System.currentTimeMillis() in 590_000..600_000)
+        assertEquals(Repeat.Daily, tomorrow.repeat)
+        ring(alarms.scheduledAlarms.single { it.triggerAtMs == again.time })
+        assertEquals("one notification, not two", listOf("BP tablet"), shown())
+        assertEquals(listOf(2, 0), phone.reminders().map { it.tries })
+        receive(shadowOf(notifications.allNotifications.single().actions.single().actionIntent).savedIntent)
+        assertEquals(listOf(tomorrow), phone.reminders())
+        assertEquals(listOf(tomorrow.time), alarms.scheduledAlarms.map { it.triggerAtMs })
+        assertTrue(notifications.allNotifications.isEmpty())
+    }
+
+    @Test fun `medicine stops coming back after an hour, or when it is deleted`() {
+        phone.addReminder("BP tablet", later, style = ReminderStyle.UntilDone)
+        repeat(7) { ring() }
+        assertTrue(phone.reminders().isEmpty())
+        assertEquals(listOf("BP tablet"), shown())
+        phone.addReminder("Vitamin", later, Repeat.Daily, style = ReminderStyle.UntilDone)
+        ring()
+        phone.deleteReminder(phone.reminders().last().id)
+        assertTrue(phone.reminders().isEmpty())
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+    }
+
+    @Test fun `a quiet one never rings, and is left out when it is late`() {
+        phone.remindersRing = true
+        phone.addReminder("water", later, style = ReminderStyle.Quiet)
+        ring()
+        assertEquals(null, shadowOf(app).nextStartedService)
+        assertEquals(listOf("water"), shown())
+        phone.addReminder("old water", later - 3_600_000, Repeat.Daily, style = ReminderStyle.Quiet)
+        ring()
+        assertEquals(listOf("water"), shown())
         assertEquals(1, phone.reminders().size)
     }
 

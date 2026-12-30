@@ -84,7 +84,7 @@ class ReminderRulesTest {
     @Test fun `a missing or unknown time is not guessed`() {
         check("remind me to call Ravi", "call Ravi", null)
         check("remind me to call Ravi on 32 January", "call Ravi on 32 January", null)
-        check("remind me to drink water every 2 hours", "drink water every 2 hours", null)
+        check("remind me to check the oven every 2 hours", "check the oven every 2 hours", null)
         check("remind me to call Ravi at 25:00", "call Ravi at 25:00", null)
         assertNull(PhoneRules.understand("remind me"))
         check("remind me to call Ravi today at 9 am", "call Ravi", null)

@@ -219,8 +219,8 @@ class AndroidPhoneControl(context: Context) : PhoneControl {
 
     override fun reminders(): List<Reminder> = reminders.all()
 
-    override fun addReminder(text: String, time: Long, repeat: Repeat?, buttons: List<ReminderButton>, group: String) =
-        reminders.add(text, time, repeat, buttons, group)
+    override fun addReminder(text: String, time: Long, repeat: Repeat?, buttons: List<ReminderButton>, group: String, style: ReminderStyle) =
+        reminders.add(text, time, repeat, buttons, group, style)
 
     override fun deleteReminder(id: Long) = reminders.delete(id)
 

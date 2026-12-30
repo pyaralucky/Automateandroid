@@ -33,6 +33,7 @@ import com.automateandroid.home.ReminderRequest
 import com.automateandroid.phone.CalendarEvent
 import com.automateandroid.phone.PhoneEntry
 import com.automateandroid.phone.ReminderButton
+import com.automateandroid.phone.ReminderStyle
 import com.automateandroid.phone.Repeat
 import java.time.DayOfWeek
 import java.time.Duration
@@ -118,6 +119,20 @@ class PlanTest {
         assertEquals(listOf("call My Wife", "whatsapp My Wife: Happy birthday! Wishing you a wonderful day."), made[0].buttons.map { it.command })
         assertEquals(MonthDay.of(6, 12), MonthDay.from(made[1].time.local()))
         assertTrue(made[1].buttons.isEmpty())
+    }
+
+    @Test fun `water, medicine and bills by command`() {
+        type("remind me to drink water every 2 hours")
+        assertEquals(7, phone.reminders.size)
+        assertTrue(phone.reminders.all { it.style == ReminderStyle.Quiet && it.group == HEALTH })
+        compose.onNode(hasSetTextAction()).performTextInput("my rent is due on the 5th of every month")
+        compose.onNode(hasSetTextAction()).performImeAction()
+        compose.waitForIdle()
+        assertEquals(2, phone.reminders.count { it.group == BILLS })
+        compose.onNode(hasSetTextAction()).performTextInput("remind me to take my vitamin tablet every day at 9 am")
+        compose.onNode(hasSetTextAction()).performImeAction()
+        compose.waitForIdle()
+        assertEquals(ReminderStyle.UntilDone, phone.reminders.single { it.group.isEmpty() }.style)
     }
 
     @Test fun `who to wish is worked out from the line`() {

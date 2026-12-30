@@ -2,6 +2,7 @@ package com.automateandroid.brain
 
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.temporal.TemporalAdjusters
 
 /** Everyday help that stays on the phone. */
@@ -23,6 +24,12 @@ data class Spend(val paise: Long, val what: String, val daysAgo: Int = 0) : Dail
 
 /** [about] is empty for everything. */
 data class ShowSpending(val period: Period, val about: String = "") : DailyCommand
+
+/** Water every [hours] hours, from [from] to [to]. */
+data class DrinkWater(val hours: Int, val from: LocalTime, val to: LocalTime) : DailyCommand
+
+/** Something to pay or renew each month or each year. Jarvis only reminds, and never pays. */
+data class AddBill(val name: String, val day: Day) : DailyCommand
 
 /** Calls the newest missed caller, once the user has agreed. */
 data object CallBack : DailyCommand
@@ -174,6 +181,54 @@ internal object MissedCallRules {
         back.matches(words) -> CallBack
         show.matches(words) -> ShowMissedCalls
         else -> null
+    }
+
+    private fun rule(pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE)
+}
+
+/** Understands "remind me to drink water every 2 hours" and "my electricity bill is due on the 10th of every month". */
+internal object RoutineRules {
+    private val water = rule(
+        """(?:remind\s+me\s+(?:to\s+)?)?(?:drink|have)\s+(?:some\s+|a\s+glass\s+of\s+)?water\s+(?:every|each)\s+(?:(\d{1,2}|one|two|three|four)\s+)?hours?""" +
+            """(?:[\s,]+(?:from|between)\s+(.+?)\s+(?:to|till|until|and)\s+(.+))?""",
+    )
+    private val numbers = listOf("one", "two", "three", "four")
+    private val bill = rule(
+        """(?:my\s+|the\s+|our\s+)?(.*\b(?:bill|rent|emi|insurance|licen[cs]e|renewal|subscription|fees?|premium|recharge|policy|tax|warranty|passport|maintenance|plan))\s+""" +
+            """(?:(?:is|are)\s+due|expires?|renews?|(?:is|are)\s+(?:up\s+)?for\s+renewal)\s+(.+)""",
+    )
+    private val year = Regex("""\b(?:19|20)\d\d\b""")
+    private val again = rule("""[\s,]*(?:(?:of\s+)?(?:every|each)\s+(?:month|year)|monthly|yearly)[\s,]*""")
+    private val before = rule("""^(?:on|by)\s+""")
+    private val dayOfMonth = rule("""(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?""")
+
+    fun understand(words: String): Command? {
+        water.matchEntire(words)?.let { found ->
+            val (count, from, to) = found.destructured
+            val hours = if (count.isEmpty()) 1 else count.toIntOrNull() ?: (numbers.indexOf(count.lowercase()) + 1)
+            val first = if (from.isEmpty()) LocalTime.of(8, 0) else clock(from) ?: return null
+            val last = if (to.isEmpty()) LocalTime.of(20, 0) else clock(to) ?: return null
+            return DrinkWater(hours, first, last).takeIf { hours in 1..12 && first < last }
+        }
+        val (name, day) = bill.matchEntire(words)?.destructured ?: return null
+        return due(day)?.let { AddBill(name, it) }
+    }
+
+    /** "The 10th of every month", "10" or "15 March". One with a year does not come back, so it is not known here. */
+    fun due(text: String): Day? {
+        if (year.containsMatchIn(text)) return null
+        val day = text.replace(again, " ").trim().replace(before, "")
+        dayOfMonth.matchEntire(day)?.let { found -> return found.groupValues[1].toInt().takeIf { it in 1..31 }?.let(Day::OfMonth) }
+        return ReminderRules.date(day)?.let(Day::Date)
+    }
+
+    /** A time of day that can only mean one thing, such as "8 am", "20:00" or "morning". */
+    fun clock(text: String): LocalTime? {
+        val time = Answers.time(listOf(text)) ?: return null
+        val clock = time as? ReminderTime.Clock ?: (time as? ReminderTime.Every)?.takeIf { it.repeat == Repeat.Daily }?.first
+        // An hour from 1 to 12 without am or pm is not clear. Repeating ones have already lost that, so they need it as well.
+        val clear = time is ReminderTime.Clock || Regex("""\b[ap]\.?\s?m\b|morning|evening|night|afternoon""", RegexOption.IGNORE_CASE).containsMatchIn(text)
+        return clock?.takeIf { it.halfKnown && it.day == null && clear }?.time
     }
 
     private fun rule(pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE)

@@ -30,6 +30,7 @@ import com.automateandroid.phone.CalendarEvent
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.Reminder
 import com.automateandroid.phone.ReminderButton
+import com.automateandroid.phone.ReminderStyle
 import com.automateandroid.phone.Repeat
 import com.automateandroid.voice.SpokenCard
 import com.automateandroid.voice.Talk
@@ -61,6 +62,8 @@ class Plans(
     val showReminders: () -> Unit,
     /** Makes a yearly reminder for each of these, in place of those made before. */
     val setBirthdays: (List<Birthday>) -> Unit,
+    val setRoutines: (List<Routine>) -> Unit,
+    val setBills: (List<Bill>) -> Unit,
 )
 
 /** Shows the cards for reminders and the day's plans. [homePresses] going up closes any card. */
@@ -97,7 +100,7 @@ fun rememberPlans(
     }
 
     fun save(what: String, time: LocalDateTime, repeat: Repeat? = null) {
-        phone.addReminder(what, time.millis(), repeat, context.buttonsFor(what))
+        phone.addReminder(what, time.millis(), repeat, context.buttonsFor(what), style = styleFor(what, repeat))
         onChanged()
         tell(context.getString(R.string.reminder_set, context.dayAndTime(time, repeat), what))
         checkNotifications()
@@ -113,6 +116,18 @@ fun rememberPlans(
         onChanged()
         if (birthdays.isNotEmpty()) checkNotifications()
     }
+
+    /** Makes [made] in place of the reminders the list had before. */
+    fun setGroup(group: String, made: List<NewReminder>) {
+        phone.reminders().filter { it.group == group }.forEach { phone.deleteReminder(it.id) }
+        made.forEach { phone.addReminder(it.text, it.time.millis(), it.repeat, group = group, style = it.style) }
+        onChanged()
+        if (made.isNotEmpty()) checkNotifications()
+    }
+
+    fun setRoutines(routines: List<Routine>) = LocalDateTime.now().let { now -> setGroup(HEALTH, routines.flatMap { it.reminders(now) }) }
+
+    fun setBills(bills: List<Bill>) = LocalDateTime.now().let { now -> setGroup(BILLS, bills.flatMap { it.reminders(context, now) }) }
 
     fun remind(command: Remind) {
         val at = command.at
@@ -131,7 +146,7 @@ fun rememberPlans(
     fun showDay(agenda: Agenda, calendarAllowed: Boolean) {
         scope.launch {
             val date = LocalDate.now().plusDays(agenda.daysAhead.toLong())
-            val reminders = phone.reminders().mapNotNull { reminder -> reminder.timeOn(date)?.let { reminder.copy(time = it) } }
+            val reminders = phone.reminders().filter { it.style != ReminderStyle.Quiet }.mapNotNull { reminder -> reminder.timeOn(date)?.let { reminder.copy(time = it) } }
             card = PlanCard.Day(date, reminders, if (calendarAllowed) phone.calendarEvents(date) else null)
         }
     }
@@ -152,7 +167,7 @@ fun rememberPlans(
     }
 
     fun showReminders() {
-        card = PlanCard.Reminders(phone.reminders(), phone.remindersRing)
+        card = PlanCard.Reminders(phone.reminders().filter { it.style != ReminderStyle.Quiet }, phone.remindersRing)
     }
 
     LaunchedEffect(homePresses) { card = null }
@@ -203,7 +218,7 @@ fun rememberPlans(
         },
         onClose = { card = null },
     )
-    return Plans(::remind, ::show, ::showReminders, ::setBirthdays)
+    return Plans(::remind, ::show, ::showReminders, ::setBirthdays, ::setRoutines, ::setBills)
 }
 
 internal fun ReminderTime.repeat(): Repeat? = (this as? ReminderTime.Every)?.let { Repeat.valueOf(it.repeat.name) }

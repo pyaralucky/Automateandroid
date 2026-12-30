@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import com.automateandroid.R
 import com.automateandroid.phone.PhoneControl
+import com.automateandroid.phone.ReminderStyle
 import com.automateandroid.plan.clock
 import com.automateandroid.plan.local
 import java.time.LocalDate
@@ -18,7 +19,7 @@ suspend fun nextPlans(context: Context, phone: PhoneControl, count: Int): NextPl
     val now = System.currentTimeMillis()
     val today = LocalDate.now()
     val calendarAllowed = context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
-    val reminders = phone.reminders().map { it.time to it.text }
+    val reminders = phone.reminders().filter { it.style != ReminderStyle.Quiet }.map { it.time to it.text }
     val events = if (calendarAllowed) phone.calendarEvents(today) else emptyList()
     val timed = events.mapNotNull { event ->
         event.start?.let { it to event.title.ifBlank { context.getString(R.string.no_title) } }
