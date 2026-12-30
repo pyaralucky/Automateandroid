@@ -13,6 +13,9 @@ data object ShowNotes : Command
 /** Opens the screen for calling for help. It calls nobody by itself. */
 data object Emergency : Command
 
+/** Opens the screen with a few large buttons for the car. */
+data object CarMode : Command
+
 /** Understands "remember my car is in B2" and "where is my car?". */
 internal object NoteRules {
     private val remember = rule("""(?:remember|note\s+down|(?:make|take|save|add)\s+a\s+note)(?:\s+that\b\s*|\s*[:,]\s*|\s+)(?!(?:to|me|it|when|where|what)\b)(.+)""")

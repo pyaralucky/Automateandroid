@@ -22,6 +22,7 @@ import com.automateandroid.claude.StoredClaudeSettings
 import com.automateandroid.phone.AndroidPhoneControl
 import com.automateandroid.phone.AndroidSpeaker
 import com.automateandroid.phone.AndroidSpeechInput
+import com.automateandroid.phone.OPEN_CAR_MODE
 import com.automateandroid.phone.RUN_REMINDER_COMMAND
 
 class HomeActivity : ComponentActivity() {
@@ -35,6 +36,9 @@ class HomeActivity : ComponentActivity() {
     /** Goes up each time the app is opened to listen, by the assistant shortcut or the Quick Settings button. */
     private var listenRequests by mutableIntStateOf(0)
 
+    /** Goes up each time the notification about the car is tapped. */
+    private var carRequests by mutableIntStateOf(0)
+
     private var fromReminder by mutableStateOf<ReminderRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,9 +49,10 @@ class HomeActivity : ComponentActivity() {
         val claude = StoredClaudeSettings(applicationContext)
         // Not again when the phone only rebuilds the screen, for example after turning it.
         if (savedInstanceState == null && intent.asksToListen()) listenRequests++
+        if (savedInstanceState == null && intent.action == OPEN_CAR_MODE) carRequests++
         if (savedInstanceState == null) fromReminder = intent.reminderRequest()
         setContent {
-            JarvisTheme { HomeScreen(phone, speech, claude, homePresses, listenRequests, speaker, fromReminder, onRestored = ::recreate) }
+            JarvisTheme { HomeScreen(phone, speech, claude, homePresses, listenRequests, speaker, fromReminder, onRestored = ::recreate, carRequests) }
         }
     }
 
@@ -76,6 +81,7 @@ class HomeActivity : ComponentActivity() {
         super.onNewIntent(intent)
         homePresses++
         if (intent.asksToListen()) listenRequests++
+        if (intent.action == OPEN_CAR_MODE) carRequests++
         fromReminder = intent.reminderRequest()
     }
 

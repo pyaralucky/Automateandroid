@@ -215,6 +215,18 @@ interface PhoneControl {
     /** Opens the maps app with directions to [place]. The user starts the trip there. */
     fun navigate(place: String): Boolean
 
+    /** False until the user lets this app see the paired Bluetooth devices. */
+    fun canSeePairedDevices(): Boolean
+
+    /** Empty while Bluetooth is off. */
+    fun pairedDevices(): List<PairedDevice>
+
+    /** Null if the user has not picked one. */
+    fun car(): Car?
+
+    /** When [device] connects, a notification offers car mode. Null ends that. */
+    fun chooseCar(device: PairedDevice?)
+
     /** Reminders still to come, soonest first. */
     fun reminders(): List<Reminder>
 

@@ -51,6 +51,7 @@ import com.automateandroid.action.rememberPersonActions
 import com.automateandroid.backup.BackupCard
 import com.automateandroid.brain.Agenda
 import com.automateandroid.brain.Call
+import com.automateandroid.brain.CarMode
 import com.automateandroid.brain.Command
 import com.automateandroid.brain.Control
 import com.automateandroid.brain.DailyCommand
@@ -74,6 +75,8 @@ import com.automateandroid.brain.ShowNotes
 import com.automateandroid.brain.ShowSpending
 import com.automateandroid.brain.Sms
 import com.automateandroid.brain.WhatsApp
+import com.automateandroid.car.CarCard
+import com.automateandroid.car.CarScreen
 import com.automateandroid.claude.ClaudeSettings
 import com.automateandroid.claude.ClaudeSettingsCard
 import com.automateandroid.claude.rememberClaude
@@ -91,6 +94,7 @@ import com.automateandroid.note.FoundNotesCard
 import com.automateandroid.note.Notes
 import com.automateandroid.note.NotesCard
 import com.automateandroid.phone.InstalledApp
+import com.automateandroid.phone.MediaKey
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.PhoneEntry
 import com.automateandroid.phone.Speaker
@@ -137,6 +141,7 @@ fun HomeScreen(
     speaker: Speaker = Speaker.Silent,
     fromReminder: ReminderRequest? = null,
     onRestored: () -> Unit = {},
+    carRequests: Int = 0,
 ) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -187,6 +192,10 @@ fun HomeScreen(
     var editingNotes by remember { mutableStateOf(false) }
     var foundNotes by remember { mutableStateOf(emptyList<String>()) }
     var inEmergency by remember { mutableStateOf(false) }
+    var settingUpCar by remember { mutableStateOf(false) }
+    var inCar by rememberSaveable { mutableStateOf(false) }
+    // Car mode that the car started ends with it.
+    var startedByCar by rememberSaveable { mutableStateOf(false) }
     val ready = remember { ReadyMessages(context) }
     var editingReady by remember { mutableStateOf(false) }
     val act = rememberPersonActions(
@@ -363,6 +372,10 @@ fun HomeScreen(
                 inEmergency = true
                 talk.say(context.getString(R.string.emergency_spoken))
             }
+            CarMode -> {
+                startedByCar = false
+                inCar = true
+            }
             is Remember -> tell(if (notes.add(best.text)) context.getString(R.string.note_saved, best.text) else context.getString(R.string.note_refused))
             is Recall -> recall(best, words)
             is Forget -> forget(best)
@@ -449,6 +462,7 @@ fun HomeScreen(
 
     LifecycleResumeEffect(phone) {
         isHome = phone.isDefaultHome()
+        if (startedByCar && phone.car()?.connected != true) inCar = false
         onPauseOrDispose {}
     }
     SpokenCard(talk, refused) { talk.say(context.getString(R.string.app_blocked, it.label)) }
@@ -465,6 +479,7 @@ fun HomeScreen(
         editingNotes = false
         foundNotes = emptyList()
         inEmergency = false
+        settingUpCar = false
         settingUpClaude = false
         settingUpVoice = false
         showingRecent = false
@@ -496,10 +511,35 @@ fun HomeScreen(
             run(listOf(command), words = null)
         }
     }
+    LaunchedEffect(carRequests) {
+        if (carRequests > 0) {
+            startedByCar = true
+            inCar = true
+        }
+    }
     LaunchedEffect(homePresses, query) { list.scrollToItem(0) }
     // A home screen has nothing behind it, so back only goes to the ring.
     BackHandler { clearSearch() }
 
+    // First, so that everything else opens over it. A search for the user to pick from is on the home screen itself.
+    if (inCar && query.isEmpty() && !showingApps) {
+        CarScreen(
+            places.all.map { it.name },
+            playlists.all.map { it.name },
+            onTalk = ::listen,
+            onPlace = {
+                talk.commandWasTyped()
+                run(listOf(Navigate(it)), words = null)
+            },
+            onPlaylist = {
+                talk.commandWasTyped()
+                run(listOf(Play(it)), words = null)
+            },
+            onPlay = { phone.pressMediaKey(MediaKey.Play) },
+            onNext = { phone.pressMediaKey(MediaKey.Next) },
+            onClose = { inCar = false },
+        )
+    }
     refused?.let { app ->
         AppBlockedCard(
             app,
@@ -546,6 +586,18 @@ fun HomeScreen(
     if (editingNotes) NotesCard(notes, onClose = { editingNotes = false })
     if (foundNotes.isNotEmpty()) FoundNotesCard(foundNotes, onClose = { foundNotes = emptyList() })
     if (inEmergency) EmergencyScreen(phone, people.all, onClose = { inEmergency = false })
+    if (settingUpCar) {
+        CarCard(
+            phone,
+            onOpenCarMode = {
+                settingUpCar = false
+                showingSettings = false
+                startedByCar = false
+                inCar = true
+            },
+            onClose = { settingUpCar = false },
+        )
+    }
     if (editingBirthdays) {
         BirthdaysCard(birthdays, onSaved = { plans.setBirthdays(birthdays.all) }, onClose = { editingBirthdays = false })
     }
@@ -570,6 +622,7 @@ fun HomeScreen(
                 R.string.expenses to { daily(ShowSpending(Period.ThisMonth)) },
                 R.string.notes to { editingNotes = true },
                 R.string.playlists to { editingPlaylists = true },
+                R.string.car_mode to { settingUpCar = true },
                 R.string.reminders to plans.showReminders,
                 R.string.voice to { settingUpVoice = true },
                 R.string.teach to { teaching = Teaching(practiceSentences(context, people, places, use.dock(apps.orEmpty()))) },
@@ -673,6 +726,7 @@ private fun Command.suggestion(context: Context) = when (this) {
     is Control -> label(context)
     is DailyCommand -> label(context)
     Emergency -> context.getString(R.string.emergency)
+    CarMode -> context.getString(R.string.car_open)
     is Remember -> context.getString(R.string.suggest_remember, text)
     is Recall -> context.getString(R.string.suggest_recall, about)
     is Forget -> context.getString(R.string.suggest_forget, about)

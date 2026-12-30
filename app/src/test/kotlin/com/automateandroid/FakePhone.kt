@@ -6,9 +6,11 @@ import android.net.Uri
 import com.automateandroid.home.app
 import com.automateandroid.phone.BatteryState
 import com.automateandroid.phone.CalendarEvent
+import com.automateandroid.phone.Car
 import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.MediaKey
 import com.automateandroid.phone.MissedCall
+import com.automateandroid.phone.PairedDevice
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.PhoneEntry
 import com.automateandroid.phone.Reminder
@@ -83,6 +85,14 @@ class FakePhone(private val contacts: List<PhoneEntry> = emptyList()) : PhoneCon
     override fun sharePicture(place: Uri) = log.add("share $place")
     override fun openSystemPage(page: SystemPage) = log.add("page $page")
     override fun navigate(place: String) = log.add("navigate $place")
+    var paired: List<PairedDevice>? = null
+    var car: Car? = null
+    override fun canSeePairedDevices() = paired != null
+    override fun pairedDevices() = paired.orEmpty()
+    override fun car() = car
+    override fun chooseCar(device: PairedDevice?) {
+        car = device?.let { Car(it, connected = false, noticed = 0) }
+    }
     val reminders = mutableListOf<Reminder>()
     var showsReminders = true
     val events = mutableMapOf<LocalDate, List<CalendarEvent>>()

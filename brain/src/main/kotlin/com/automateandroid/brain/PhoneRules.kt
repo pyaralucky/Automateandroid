@@ -40,6 +40,8 @@ object PhoneRules {
             """(?:call|phone|ring|dial|get)\s+(?:up\s+)?(?:for\s+)?(?:me\s+)?(?:the\s+|an?\s+)?(?:police|ambulance|fire\s?(?:brigade|service|department)|emergency(?:\s+(?:services?|number))?|help)""",
     )
 
+    private val carMode = rule("""(?:(?:start|open|show|turn\s+on|switch\s+on|switch\s+to|go\s+to|enter)\s+)?(?:the\s+|my\s+)?(?:car|driving|drive)\s+mode(?:\s+on)?|i['’]?\s?a?m\s+driving(?:\s+now)?""")
+
     /** Null when the text is not a command these rules know. */
     fun understand(text: String): Command? {
         val words = text.trim().replace(politeStart, "")
@@ -55,6 +57,7 @@ object PhoneRules {
 
     private fun understandPlain(words: String): Command? {
         if (emergency.matches(words.replace(politeEnd, ""))) return Emergency
+        if (carMode.matches(words.replace(politeEnd, ""))) return CarMode
         RoutineRules.understand(words.replace(politeEnd, ""))?.let { return it }
         ReminderRules.understand(words.replace(politeEnd, ""))?.let { return it }
         val asked = words.replace(politeEnd, "")

@@ -35,6 +35,12 @@ class NoteRulesTest {
         check(null, "what's the weather today", "who won the match")
     }
 
+    @Test fun `car mode`() {
+        check(CarMode, "car mode", "start car mode", "Open car mode please", "driving mode", "switch on driving mode", "I'm driving")
+        assertFalse(PhoneRules.understand("tell Ravi I'm driving") == CarMode)
+        assertFalse(PhoneRules.understand("remind me to check the car mode at 5 pm") == CarMode)
+    }
+
     @Test fun `asking for help`() {
         check(Emergency, "emergency", "Emergency!", "SOS", "help me", "Jarvis, help!", "I need help", "call an ambulance", "call the police", "it's an emergency", "call for help")
         check(Call("Emma"), "call Emma")

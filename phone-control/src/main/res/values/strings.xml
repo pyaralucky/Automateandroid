@@ -6,4 +6,7 @@
     <string name="stop">Stop</string>
     <string name="done">Done</string>
     <string name="snooze">In 10 minutes</string>
+    <string name="car_channel">Car mode</string>
+    <string name="car_connected">Your car is connected</string>
+    <string name="car_offer">Tap for directions and music</string>
 </resources>

@@ -417,4 +417,23 @@
     <string name="back_to_home">Back to home</string>
     <string name="nothing_more_today">Nothing more today</string>
     <string name="show_today">Show today’s plans</string>
+    <string name="car_mode">Car mode</string>
+    <string name="car_talk">Talk</string>
+    <string name="car_play">Play music</string>
+    <string name="car_next">Next song</string>
+    <string name="car_playlist">Play %1$s</string>
+    <string name="car_leave">Leave car mode</string>
+    <string name="car_no_places">Add your home and other places in Settings, Saved places. They then get a button here.</string>
+    <string name="car_detail">When your car’s Bluetooth connects, Jarvis shows a notification. Tap it for large buttons: talk, directions to your saved places, and music. You can also say “car mode”.</string>
+    <string name="car_allow">Let Jarvis notice your car</string>
+    <string name="car_refused">Android calls this permission “Nearby devices”. Open settings, tap Permissions and allow it.</string>
+    <string name="car_which">Which one is your car?</string>
+    <string name="car_none">None</string>
+    <string name="car_no_devices">No paired devices to show. Turn Bluetooth on and pair the phone with your car first.</string>
+    <string name="car_bluetooth">Open Bluetooth settings</string>
+    <string name="car_never_noticed">Jarvis hasn’t noticed this car yet</string>
+    <string name="car_noticed">Last noticed: %1$s</string>
+    <string name="car_autostart">If the car connects and this time doesn’t change, the phone is stopping Jarvis in the background. Open Jarvis in the phone’s settings and allow it to start by itself (Autostart) and to use battery in the background.</string>
+    <string name="car_app_settings">Jarvis in the phone’s settings</string>
+    <string name="car_open">Open car mode now</string>
 </resources>

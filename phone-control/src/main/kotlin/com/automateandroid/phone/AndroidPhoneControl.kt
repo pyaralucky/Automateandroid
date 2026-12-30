@@ -48,6 +48,7 @@ class AndroidPhoneControl(context: Context) : PhoneControl {
     private val launcherApps = this.context.getSystemService(LauncherApps::class.java)
     private val reminders = Reminders(this.context)
     private val switches = Switches(this.context)
+    private val watch = CarWatch(this.context)
     private val userManager = this.context.getSystemService(UserManager::class.java)
 
     override fun installedApps(): Flow<List<InstalledApp>> = callbackFlow {
@@ -216,6 +217,14 @@ class AndroidPhoneControl(context: Context) : PhoneControl {
             // Any other maps app shows the place, with its own button for directions.
             start(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(place))))
     }
+
+    override fun canSeePairedDevices(): Boolean = watch.canSeeDevices()
+
+    override fun pairedDevices(): List<PairedDevice> = watch.paired()
+
+    override fun car(): Car? = watch.car()
+
+    override fun chooseCar(device: PairedDevice?) = watch.choose(device)
 
     override fun reminders(): List<Reminder> = reminders.all()
 
