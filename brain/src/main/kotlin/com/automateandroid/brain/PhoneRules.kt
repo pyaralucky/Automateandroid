@@ -10,7 +10,7 @@ object PhoneRules {
 
     private const val WHATSAPP = """what['’]?s\s?app"""
     private const val SMS = """(?:text|sms|message)"""
-    private val call = rule("""(?:(?:make|place|give)\s+(?:a\s+)?(?:phone\s+)?call\s+to|(?:call|phone|ring|dial)(?:\s+(?:up|to))?)\s+(.+)""")
+    private val call = rule("""(?:(?:make|place|give)\s+(?:a\s+)?(?:phone\s+)?call\s+to|(?:call|phone|ring|dial)(?:\s+(?:up|to|back))?)\s+(.+)""")
 
     // Tried in order, so that "message Ravi on WhatsApp" is not taken for an SMS.
     private val whatsApp = listOf(
@@ -45,6 +45,8 @@ object PhoneRules {
         val words = text.trim().replace(politeStart, "")
         if (emergency.matches(words.replace(politeEnd, ""))) return Emergency
         ReminderRules.understand(words.replace(politeEnd, ""))?.let { return it }
+        val asked = words.replace(politeEnd, "")
+        (ListRules.understand(asked) ?: SpendingRules.understand(asked) ?: MissedCallRules.understand(asked))?.let { return it }
         (NoteRules.understand(words.replace(politeEnd, "")) as? Remember)?.let { return it }
         tellSomeone(words.trim())?.let { return it }
         val start = messageStart.find(words)

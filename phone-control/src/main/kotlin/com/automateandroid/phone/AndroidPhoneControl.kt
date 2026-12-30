@@ -18,6 +18,7 @@ import android.os.Looper
 import android.os.UserHandle
 import android.os.UserManager
 import android.provider.AlarmClock
+import android.provider.CallLog
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.MediaStore
 import android.provider.Settings
@@ -234,6 +235,10 @@ class AndroidPhoneControl(context: Context) : PhoneControl {
     override suspend fun calendarEvents(day: LocalDate): List<CalendarEvent> = withContext(Dispatchers.IO) {
         loadEvents(context, day)
     }
+
+    override suspend fun missedCalls(): List<MissedCall> = withContext(Dispatchers.IO) { loadMissedCalls(context) }
+
+    override fun openCallHistory(): Boolean = start(Intent(Intent.ACTION_VIEW).setType(CallLog.Calls.CONTENT_TYPE))
 
     override fun isAssistant(): Boolean =
         context.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)

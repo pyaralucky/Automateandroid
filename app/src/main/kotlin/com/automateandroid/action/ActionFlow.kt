@@ -87,6 +87,11 @@ class ActionFlow(private val phone: PhoneControl, private val people: People, pr
         return result
     }
 
+    /** For a number that is known already, such as a missed call. */
+    fun confirmCall(entry: PhoneEntry) {
+        card = ActionCard.ConfirmCall(entry)
+    }
+
     fun smsRefused(entry: PhoneEntry, text: String) {
         card = ActionCard.SmsNotAllowed(entry, text)
     }

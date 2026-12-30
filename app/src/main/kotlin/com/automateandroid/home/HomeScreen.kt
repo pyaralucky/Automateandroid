@@ -51,10 +51,13 @@ import com.automateandroid.brain.Agenda
 import com.automateandroid.brain.Call
 import com.automateandroid.brain.Command
 import com.automateandroid.brain.Control
+import com.automateandroid.brain.DailyCommand
 import com.automateandroid.brain.Emergency
 import com.automateandroid.brain.Forget
+import com.automateandroid.brain.ListName
 import com.automateandroid.brain.Navigate
 import com.automateandroid.brain.OpenApp
+import com.automateandroid.brain.Period
 import com.automateandroid.brain.PersonCommand
 import com.automateandroid.brain.PhoneRules
 import com.automateandroid.brain.Play
@@ -63,7 +66,9 @@ import com.automateandroid.brain.Remember
 import com.automateandroid.brain.Remind
 import com.automateandroid.brain.ReminderTime
 import com.automateandroid.brain.SetAlarm
+import com.automateandroid.brain.ShowList
 import com.automateandroid.brain.ShowNotes
+import com.automateandroid.brain.ShowSpending
 import com.automateandroid.brain.Sms
 import com.automateandroid.brain.WhatsApp
 import com.automateandroid.claude.ClaudeSettings
@@ -71,6 +76,8 @@ import com.automateandroid.claude.ClaudeSettingsCard
 import com.automateandroid.claude.rememberClaude
 import com.automateandroid.control.label
 import com.automateandroid.control.rememberControls
+import com.automateandroid.daily.label
+import com.automateandroid.daily.rememberDaily
 import com.automateandroid.emergency.EmergencyScreen
 import com.automateandroid.look.ScreenPadding
 import com.automateandroid.look.WideButton
@@ -161,6 +168,7 @@ fun HomeScreen(
         homePresses,
         onAskClaude = spokenWords?.takeIf { claude.hasKey }?.let { words -> { askAgain?.invoke(words) } },
     )
+    val daily = rememberDaily(phone, people, talk, homePresses, onCall = act.confirmCall)
     val plans = rememberPlans(
         phone,
         talk,
@@ -280,13 +288,14 @@ fun HomeScreen(
         clearSearch()
         spokenWords = words
         when (val best = options.first()) {
-            is PersonCommand -> act(options.filterIsInstance<PersonCommand>())
+            is PersonCommand -> act.start(options.filterIsInstance<PersonCommand>())
             is OpenApp -> openByCommand(options.filterIsInstance<OpenApp>().map { it.name })
             is SetAlarm -> setAlarm(best)
             // A way of hearing it that has a time is better than one without.
             is Remind -> plans.remind(options.filterIsInstance<Remind>().run { firstOrNull { it.at != null } ?: first() })
             is Agenda -> plans.show(best)
             is Control -> control(best)
+            is DailyCommand -> daily(best)
             Emergency -> {
                 inEmergency = true
                 talk.say(context.getString(R.string.emergency_spoken))
@@ -444,6 +453,9 @@ fun HomeScreen(
                 R.string.places to { editingPlaces = true },
                 R.string.ready to { editingReady = true },
                 R.string.birthdays to { editingBirthdays = true },
+                R.string.shopping_list to { daily(ShowList(ListName.Shopping)) },
+                R.string.todo_list to { daily(ShowList(ListName.ToDo)) },
+                R.string.expenses to { daily(ShowSpending(Period.ThisMonth)) },
                 R.string.notes to { editingNotes = true },
                 R.string.playlists to { editingPlaylists = true },
                 R.string.reminders to plans.showReminders,
@@ -540,6 +552,7 @@ private fun Command.suggestion(context: Context) = when (this) {
     is Navigate -> context.getString(R.string.suggest_navigate, place)
     is SetAlarm -> context.getString(R.string.suggest_alarm)
     is Control -> label(context)
+    is DailyCommand -> label(context)
     Emergency -> context.getString(R.string.emergency)
     is Remember -> context.getString(R.string.suggest_remember, text)
     is Recall -> context.getString(R.string.suggest_recall, about)

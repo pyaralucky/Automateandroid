@@ -24,7 +24,7 @@ private val verb = Regex("""\s+(?:is|are|was|were)\s+""", RegexOption.IGNORE_CAS
 private val small = setOf("my", "the", "a", "an", "is", "are", "in", "of", "for", "to", "at", "on")
 
 /** "Keys" and "key" are the same. */
-private fun String.keys(): Set<String> =
+internal fun String.keys(): Set<String> =
     simplified().split(wordBreak).filter { it.isNotEmpty() && it !in small }.map { if (it.length > 3) it.removeSuffix("s") else it }.toSet()
 
 /** What the user asked Jarvis to remember, the newest last. Lines that name a password, bank or patient detail are refused. */

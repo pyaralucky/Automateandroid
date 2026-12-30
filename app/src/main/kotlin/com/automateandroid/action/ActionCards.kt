@@ -52,9 +52,11 @@ import kotlinx.coroutines.launch
 
 private data class AgreedSms(val entry: PhoneEntry, val text: String)
 
+/** [start] is given the ways a command could have been heard. [confirmCall] asks before it calls. */
+class PersonActions(val start: (options: List<PersonCommand>) -> Unit, val confirmCall: (PhoneEntry) -> Unit)
+
 /**
- * Shows the cards for commands about a person and returns the function that starts one, given the
- * ways it could have been heard. Permissions are asked for here, the first time each is needed.
+ * Shows the cards for commands about a person and returns what starts one. Permissions are asked for here, the first time each is needed.
  * [homePresses] going up closes any open card. [onAskClaude] is offered when no contact matches.
  */
 @Composable
@@ -65,7 +67,7 @@ fun rememberPersonActions(
     talk: Talk,
     homePresses: Int,
     onAskClaude: (() -> Unit)?,
-): (options: List<PersonCommand>) -> Unit {
+): PersonActions {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val flow = remember(phone) { ActionFlow(phone, people, ready) }
@@ -195,7 +197,7 @@ fun rememberPersonActions(
         onClose = flow::close,
     )
 
-    return { options ->
+    fun start(options: List<PersonCommand>) {
         if (!flow.needsContacts(options) || allowed(Manifest.permission.READ_CONTACTS)) {
             scope.launch { flow.start(options) }
         } else {
@@ -203,6 +205,7 @@ fun rememberPersonActions(
             askContacts.launch(Manifest.permission.READ_CONTACTS)
         }
     }
+    return PersonActions(::start, flow::confirmCall)
 }
 
 @Composable

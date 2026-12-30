@@ -174,7 +174,8 @@ class PlanTest {
     @Test fun `today shows events and reminders`() {
         shadowOf(app).grantPermissions(Manifest.permission.READ_CALENDAR)
         val today = LocalDate.now()
-        phone.events[today] = listOf(CalendarEvent("Holiday", null), CalendarEvent("Team lunch", today.atTime(13, 0).millis(), "MG Road"))
+        // Over already, so that it is not on the home screen as well.
+        phone.events[today] = listOf(CalendarEvent("Holiday", null), CalendarEvent("Team lunch", today.atStartOfDay().millis(), "MG Road"))
         phone.addReminder("call Ravi", today.atTime(17, 0).millis())
         phone.addReminder("pay rent", today.plusDays(1).atTime(9, 0).millis())
         type("what's on today")

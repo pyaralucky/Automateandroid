@@ -37,7 +37,7 @@ class HomeScreenTest {
     @Test fun `the settings say how to open it from any app`() {
         show()
         compose.onNodeWithContentDescription("Settings").performClick()
-        compose.onNodeWithText("Open from any app").performClick()
+        compose.onNodeWithText("Open from any app").performScrollTo().performClick()
         compose.onNodeWithText("Choose the assistant app").performClick()
         assertEquals(listOf("assistant settings"), phone.log)
     }

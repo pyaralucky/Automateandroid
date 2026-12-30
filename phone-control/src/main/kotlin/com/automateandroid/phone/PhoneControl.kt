@@ -231,6 +231,12 @@ interface PhoneControl {
     /** What the phone's calendars have for [day], in order. Needs the calendar permission. */
     suspend fun calendarEvents(day: LocalDate): List<CalendarEvent>
 
+    /** The newest missed calls of the phone itself, not of apps such as WhatsApp. Needs the call log permission. */
+    suspend fun missedCalls(): List<MissedCall>
+
+    /** Opens the list of calls in the phone app. */
+    fun openCallHistory(): Boolean
+
     /** The phone opens this app when the user calls up the assistant, for example with the power button. */
     fun isAssistant(): Boolean
 

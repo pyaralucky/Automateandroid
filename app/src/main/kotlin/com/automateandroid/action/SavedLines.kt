@@ -34,7 +34,7 @@ abstract class SavedLines<T : Any>(context: Context, file: String, private val r
     var text by mutableStateOf(stored.getString("list", "").orEmpty())
         private set
 
-    val all: List<T> get() = text.lines().mapNotNull(read)
+    val all: List<T> get() = text.lines().filter(String::isNotBlank).mapNotNull(read)
 
     /** True for a line that was only copied along with the list. */
     protected open fun ignores(line: String) = false

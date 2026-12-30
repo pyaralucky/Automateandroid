@@ -8,6 +8,7 @@ import com.automateandroid.phone.BatteryState
 import com.automateandroid.phone.CalendarEvent
 import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.MediaKey
+import com.automateandroid.phone.MissedCall
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.PhoneEntry
 import com.automateandroid.phone.Reminder
@@ -100,6 +101,9 @@ class FakePhone(private val contacts: List<PhoneEntry> = emptyList()) : PhoneCon
     override fun silenceReminder() = Unit
     override fun canShowReminders() = showsReminders
     override suspend fun calendarEvents(day: LocalDate) = events[day].orEmpty()
+    var missed = emptyList<MissedCall>()
+    override suspend fun missedCalls() = missed
+    override fun openCallHistory() = log.add("call history")
     var assistant = false
     override fun isAssistant() = assistant
     override fun openAssistantSettings() = log.add("assistant settings")
