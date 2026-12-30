@@ -9,14 +9,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,7 +35,7 @@ fun FullScreen(onClose: () -> Unit, content: @Composable () -> Unit) = Dialog(
     onDismissRequest = onClose,
     properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
 ) {
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize().backdrop(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
         Box(Modifier.safeDrawingPadding().padding(horizontal = ScreenPadding)) { content() }
     }
 }
@@ -70,21 +66,4 @@ fun RingScreen(
             Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), Arrangement.spacedBy(12.dp), content = buttons)
         }
     }
-}
-
-@Composable
-fun WideButton(
-    label: String,
-    onClick: () -> Unit,
-    color: Color = MaterialTheme.colorScheme.surfaceContainer,
-    contentColor: Color = MaterialTheme.colorScheme.onSurface,
-    icon: @Composable () -> Unit = {},
-) = Button(
-    onClick,
-    Modifier.fillMaxWidth().heightIn(min = 60.dp),
-    shape = RoundedCornerShape(20.dp),
-    colors = ButtonDefaults.buttonColors(color, contentColor),
-) {
-    icon()
-    Text(label, style = MaterialTheme.typography.titleMedium)
 }

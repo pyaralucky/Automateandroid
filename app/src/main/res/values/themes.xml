@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ink">#090F16</color>
+    <color name="deep">#0B4A52</color>
     <!-- Always dark, also while the app is still starting. -->
     <style name="Theme.Automateandroid" parent="@android:style/Theme.DeviceDefault">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
-        <item name="android:windowBackground">@color/ink</item>
-        <item name="android:windowSplashScreenBackground">@color/ink</item>
+        <item name="android:windowBackground">@color/deep</item>
+        <item name="android:windowSplashScreenBackground">@color/deep</item>
     </style>
 </resources>

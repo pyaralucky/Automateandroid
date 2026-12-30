@@ -18,8 +18,8 @@ android {
         applicationId = "com.automateandroid"
         minSdk = 31
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.20"
+        versionCode = 23
+        versionName = "0.21"
     }
 
     // The Claude library is very large, and this leaves out everything Jarvis does not use.

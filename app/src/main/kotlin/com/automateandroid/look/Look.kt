@@ -11,71 +11,72 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import com.automateandroid.R
 
-private val Ink = Color(0xFF090F16)
-private val Panel = Color(0xFF16212C)
-private val Words = Color(0xFFEDF4F7)
-private val Quiet = Color(0xFF94A6B1)
-private val Ice = Color(0xFF79E0F2)
+private val Deep = Color(0xFF02343B)
+private val Panel = Color(0xFF07434C)
+private val Words = Color(0xFFF4FFFE)
+private val Quiet = Color(0xFFBDE6E3)
+private val Aqua = Color(0xFF9CE9E6)
+private val OnAqua = Color(0xFF03262B)
 
-/** Only for "yes, do it": the ring and the button that starts a call. */
-val Go = Color(0xFF5BE0A0)
-val OnGo = Color(0xFF06150E)
+/** Coral, only for what comes next: the next plan and the call that waits for a yes. */
+val Next = Color(0xFFFFC2B6)
 
 private val Colors = darkColorScheme(
-    primary = Ice,
-    onPrimary = Ink,
-    primaryContainer = Color(0xFF1D4652),
+    primary = Aqua,
+    onPrimary = OnAqua,
+    primaryContainer = Color(0xFF126068),
     onPrimaryContainer = Words,
-    secondary = Ice,
-    onSecondary = Ink,
-    secondaryContainer = Color(0xFF1D4652),
+    secondary = Aqua,
+    onSecondary = OnAqua,
+    secondaryContainer = Color(0xFF126068),
     onSecondaryContainer = Words,
-    background = Ink,
+    background = Deep,
     onBackground = Words,
-    surface = Ink,
+    surface = Deep,
     onSurface = Words,
     surfaceVariant = Panel,
     onSurfaceVariant = Quiet,
-    surfaceContainerLowest = Ink,
+    surfaceContainerLowest = Deep,
     surfaceContainerLow = Panel,
     surfaceContainer = Panel,
     surfaceContainerHigh = Panel,
-    surfaceContainerHighest = Color(0xFF223140),
-    outline = Color(0xFF667D8D),
-    outlineVariant = Color(0xFF22313D),
+    surfaceContainerHighest = Color(0xFF0E5660),
+    outline = Color(0xFF7FB5B5),
+    outlineVariant = Color(0xFF1B6068),
 )
 
 @OptIn(ExperimentalTextApi::class)
-private val Sora = FontFamily(
-    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold).map {
-        Font(R.font.sora, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
+private val Lexend = FontFamily(
+    listOf(FontWeight.Light, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold).map {
+        Font(R.font.lexend, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
     },
 )
 
-private fun TextStyle.sora(weight: FontWeight = FontWeight.Normal) = copy(fontFamily = Sora, fontWeight = weight)
+private fun TextStyle.lexend(weight: FontWeight = FontWeight.Normal) = copy(fontFamily = Lexend, fontWeight = weight, letterSpacing = 0.sp)
 
 private val Type = Typography().run {
     Typography(
-        displayLarge = displayLarge.sora(FontWeight.SemiBold),
-        displayMedium = displayMedium.sora(FontWeight.SemiBold),
-        displaySmall = displaySmall.sora(FontWeight.SemiBold),
-        headlineLarge = headlineLarge.sora(FontWeight.SemiBold),
-        headlineMedium = headlineMedium.sora(FontWeight.SemiBold),
-        headlineSmall = headlineSmall.sora(FontWeight.SemiBold),
-        titleLarge = titleLarge.sora(FontWeight.Medium),
-        titleMedium = titleMedium.sora(FontWeight.Medium),
-        titleSmall = titleSmall.sora(FontWeight.SemiBold),
-        bodyLarge = bodyLarge.sora(),
-        bodyMedium = bodyMedium.sora(),
-        bodySmall = bodySmall.sora(),
-        labelLarge = labelLarge.sora(FontWeight.SemiBold),
-        labelMedium = labelMedium.sora(FontWeight.Medium),
-        labelSmall = labelSmall.sora(FontWeight.Medium),
+        displayLarge = displayLarge.lexend(FontWeight.SemiBold),
+        displayMedium = displayMedium.lexend(FontWeight.SemiBold),
+        displaySmall = displaySmall.lexend(FontWeight.SemiBold),
+        headlineLarge = headlineLarge.lexend(FontWeight.SemiBold),
+        headlineMedium = headlineMedium.lexend(FontWeight.SemiBold),
+        headlineSmall = headlineSmall.lexend(FontWeight.SemiBold),
+        titleLarge = titleLarge.lexend(FontWeight.Medium),
+        titleMedium = titleMedium.lexend(FontWeight.Medium),
+        titleSmall = titleSmall.lexend(FontWeight.SemiBold),
+        bodyLarge = bodyLarge.lexend(),
+        bodyMedium = bodyMedium.lexend(),
+        bodySmall = bodySmall.lexend(),
+        labelLarge = labelLarge.lexend(FontWeight.SemiBold),
+        labelMedium = labelMedium.lexend(FontWeight.Medium),
+        labelSmall = labelSmall.lexend(FontWeight.Medium),
     )
 }
 
-/** The look Laxman chose: dark, with one ring for the time, the voice and the confirming. */
+/** The look Laxman chose: a glass sphere in a teal room, with the plans going around it. */
 @Composable
 fun JarvisTheme(content: @Composable () -> Unit) = MaterialTheme(Colors, typography = Type, content = content)

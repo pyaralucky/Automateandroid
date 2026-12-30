@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -79,8 +80,10 @@ import com.automateandroid.control.rememberControls
 import com.automateandroid.daily.label
 import com.automateandroid.daily.rememberDaily
 import com.automateandroid.emergency.EmergencyScreen
+import com.automateandroid.look.Glass
 import com.automateandroid.look.ScreenPadding
 import com.automateandroid.look.WideButton
+import com.automateandroid.look.backdrop
 import com.automateandroid.note.FoundNotesCard
 import com.automateandroid.note.Notes
 import com.automateandroid.note.NotesCard
@@ -507,7 +510,7 @@ fun HomeScreen(
 
     // Opening the keyboard shows the apps at once, so they can be picked instead of typed.
     val picking = showingApps || WindowInsets.isImeVisible || query.isNotEmpty()
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize().backdrop(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal = ScreenPadding)) {
             Box(Modifier.weight(1f)) {
                 if (picking) {
@@ -525,8 +528,7 @@ fun HomeScreen(
                             WideButton(
                                 command.suggestion(context),
                                 { runTyped(command) },
-                                MaterialTheme.colorScheme.primary,
-                                MaterialTheme.colorScheme.onPrimary,
+                                Glass.Light,
                             )
                         } else if (shown != null && shown.isEmpty() && query.isNotBlank()) {
                             Text(
@@ -537,8 +539,7 @@ fun HomeScreen(
                             WideButton(
                                 stringResource(if (claude.hasKey) R.string.ask_claude else R.string.set_up_claude),
                                 { if (claude.hasKey) askClaudeTyped() else settingUpClaude = true },
-                                MaterialTheme.colorScheme.primary,
-                                MaterialTheme.colorScheme.onPrimary,
+                                Glass.Light,
                             )
                         }
                     }

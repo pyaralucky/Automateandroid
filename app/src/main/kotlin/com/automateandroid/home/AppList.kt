@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
@@ -41,12 +42,10 @@ import com.automateandroid.R
 import com.automateandroid.look.FullScreen
 import com.automateandroid.look.HeaderHeight
 import com.automateandroid.look.WideButton
+import com.automateandroid.look.glass
 import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.PhoneControl
 import kotlinx.coroutines.launch
-
-/** The room the box for commands takes at the bottom of the home screen. */
-internal val CommandBoxSpace = 82.dp
 
 @Composable
 fun AppsHeader(onClose: () -> Unit) =
@@ -142,16 +141,16 @@ private val InstalledApp.letter get() = label.trim().firstOrNull()?.takeIf(Char:
 fun CommandBox(query: String, onChange: (String) -> Unit, onGo: () -> Unit) = TextField(
     value = query,
     onValueChange = onChange,
-    modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp).heightIn(min = 56.dp),
+    modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp).heightIn(min = 56.dp).glass(),
     placeholder = { Text(stringResource(R.string.command_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
     trailingIcon = {
         if (query.isNotEmpty()) TextButton({ onChange("") }) { Text(stringResource(R.string.clear_search)) }
     },
     singleLine = true,
-    shape = TileShape,
+    shape = CircleShape,
     colors = TextFieldDefaults.colors(
-        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+        focusedContainerColor = Color.Transparent,
+        unfocusedContainerColor = Color.Transparent,
         focusedIndicatorColor = Color.Transparent,
         unfocusedIndicatorColor = Color.Transparent,
     ),

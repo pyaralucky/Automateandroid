@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.automateandroid.R
 import com.automateandroid.look.FullScreen
+import com.automateandroid.look.Glass
 import com.automateandroid.look.WideButton
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.PhoneEntry
@@ -80,8 +81,7 @@ fun EmergencyScreen(phone: PhoneControl, family: List<PhoneEntry>, onClose: () -
             WideButton(
                 stringResource(R.string.call_help, HELP_NUMBER),
                 { check(phone.dial(HELP_NUMBER), R.string.cannot_call) },
-                MaterialTheme.colorScheme.error,
-                MaterialTheme.colorScheme.onError,
+                Glass.Alarm,
             )
             Text(stringResource(R.string.call_help_detail), color = MaterialTheme.colorScheme.onSurfaceVariant)
             people.forEach { person ->

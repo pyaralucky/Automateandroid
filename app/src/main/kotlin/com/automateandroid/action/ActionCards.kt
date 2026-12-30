@@ -36,8 +36,8 @@ import androidx.compose.ui.unit.dp
 import com.automateandroid.R
 import com.automateandroid.brain.PersonCommand
 import com.automateandroid.look.AnswerRing
-import com.automateandroid.look.Go
-import com.automateandroid.look.OnGo
+import com.automateandroid.look.Glass
+import com.automateandroid.look.Next
 import com.automateandroid.look.RingScreen
 import com.automateandroid.look.RingWords
 import com.automateandroid.look.WideButton
@@ -242,10 +242,10 @@ private fun ActionCards(
         }
         is ActionCard.ConfirmCall -> RingScreen(
             title = stringResource(R.string.ready_to_call),
-            titleColor = Go,
+            titleColor = Next,
             onClose = onClose,
             ring = { size ->
-                AnswerRing(size, Go, talk.listening?.ready == true, { talk.loudness }) {
+                AnswerRing(size, talk.listening?.ready == true, { talk.loudness }) {
                     RingWords(
                         card.title(LocalContext.current),
                         size,
@@ -260,7 +260,7 @@ private fun ActionCards(
             },
             details = { AnswerLine(talk, R.string.say_yes_or_no) },
             buttons = {
-                WideButton(stringResource(R.string.call_now), { onCall(card.entry) }, Go, OnGo) {
+                WideButton(stringResource(R.string.call_now), { onCall(card.entry) }, Glass.Go) {
                     Icon(painterResource(R.drawable.ic_call), contentDescription = null, Modifier.padding(end = 10.dp).size(22.dp))
                 }
                 WideButton(stringResource(R.string.cancel), onClose)

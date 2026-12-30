@@ -1,8 +1,6 @@
 package com.automateandroid.home
 
 import android.text.format.DateFormat
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,7 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,23 +28,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.automateandroid.R
-import com.automateandroid.look.AboveRing
-import com.automateandroid.look.ClockRing
+import com.automateandroid.look.Glass
 import com.automateandroid.look.HeaderHeight
-import com.automateandroid.look.RingWords
+import com.automateandroid.look.Next
+import com.automateandroid.look.ORBIT_SHAPE
+import com.automateandroid.look.PlanOrbit
 import com.automateandroid.look.WideButton
-import com.automateandroid.look.ringSize
+import com.automateandroid.look.glassBead
 import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.PhoneControl
 import java.time.LocalDateTime
@@ -58,7 +60,6 @@ import kotlinx.coroutines.delay
 
 private const val PLANS_SHOWN = 2
 private const val MINUTE_MILLIS = 60_000L
-internal val TileShape = RoundedCornerShape(20.dp)
 
 /** What the home button shows: the time, which is also the button to talk, the next plans and a few apps. */
 @Composable
@@ -77,46 +78,60 @@ fun HomeFace(
     val now by rememberMinute()
     val next by produceState<NextPlans?>(null, phone, now, plansChanged) { value = nextPlans(context, phone, PLANS_SHOWN) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // The box for commands is not part of this height, so the ring sits where RingScreen puts it.
-        val size = ringSize(maxWidth, maxHeight + CommandBoxSpace)
+        val clockHeight = minOf(maxHeight * 0.13f, 92.dp)
+        val sphere = minOf(maxWidth / ORBIT_SHAPE, maxHeight * 0.33f)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().height(HeaderHeight), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text(now.format(pattern("EEEEdMMMM")), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(now.format(pattern("EEEEdMMMM")))
                 IconTile(R.drawable.ic_settings, stringResource(R.string.settings), onSettings)
             }
-            Spacer(Modifier.height(AboveRing))
+            Clock(now.format(DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm")), clockHeight)
             val speak = stringResource(R.string.speak)
-            ClockRing(
-                size,
-                now.minute,
-                Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onTalk).semantics { contentDescription = speak },
+            Column(
+                Modifier
+                    .padding(top = 8.dp)
+                    .clip(RoundedCornerShape(48.dp))
+                    .clickable(role = Role.Button, onClick = onTalk)
+                    .semantics { contentDescription = speak },
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                RingWords(now.format(DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm")), size)
-                Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                    val color = MaterialTheme.colorScheme.primary
-                    Icon(painterResource(R.drawable.ic_mic), contentDescription = null, Modifier.size(20.dp), color)
-                    Text(stringResource(R.string.tap_to_talk), color = color, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                PlanOrbit(next?.plans?.size ?: 0, Modifier.size(sphere * ORBIT_SHAPE, sphere))
+                Row(Modifier.padding(vertical = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_mic), contentDescription = null, Modifier.size(20.dp))
+                    Text(stringResource(R.string.tap_to_talk), style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 }
             }
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 20.dp)) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), Arrangement.Center) {
                 next?.let { Plans(it, onPlans) }
             }
-            if (onSetAsHome != null) {
-                WideButton(stringResource(R.string.set_as_home), onSetAsHome, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
-            }
+            if (onSetAsHome != null) WideButton(stringResource(R.string.set_as_home), onSetAsHome, Glass.Light)
             Dock(dock, phone, onOpen, onAllApps)
         }
     }
 }
 
 @Composable
-private fun Plans(next: NextPlans, onClick: () -> Unit) = Column {
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+private fun Clock(time: String, height: Dp) = Text(
+    time,
+    maxLines = 1,
+    style = MaterialTheme.typography.displayLarge.merge(
+        TextStyle(
+            // Not larger with the phone's text size: it is already as large as fits.
+            fontSize = with(LocalDensity.current) { height.toSp() },
+            lineHeight = 1.05.em,
+            letterSpacing = (-0.06).em,
+            fontWeight = FontWeight.Light,
+        ),
+    ),
+)
+
+@Composable
+private fun Plans(next: NextPlans, onClick: () -> Unit) =
     Column(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(vertical = 14.dp),
         Arrangement.spacedBy(10.dp),
     ) {
-        next.plans.forEach {
+        next.plans.forEachIndexed { index, it ->
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
                 Text(
                     it.title,
@@ -125,7 +140,8 @@ private fun Plans(next: NextPlans, onClick: () -> Unit) = Column {
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Text(it.time, Modifier.alignByBaseline(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // The same colours as the balls around the sphere.
+                Text(it.time, Modifier.alignByBaseline(), color = if (index == 0) Next else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (next.plans.isEmpty()) {
@@ -135,7 +151,6 @@ private fun Plans(next: NextPlans, onClick: () -> Unit) = Column {
             )
         }
     }
-}
 
 @Composable
 private fun Dock(apps: List<InstalledApp>, phone: PhoneControl, onOpen: (InstalledApp) -> Unit, onAllApps: () -> Unit) =
@@ -144,8 +159,8 @@ private fun Dock(apps: List<InstalledApp>, phone: PhoneControl, onOpen: (Install
             Box(
                 Modifier
                     .size(60.dp)
-                    .clip(TileShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .glassBead()
+                    .clip(CircleShape)
                     .combinedClickable(
                         role = Role.Button,
                         onLongClickLabel = stringResource(R.string.app_info, app.label),
@@ -154,13 +169,13 @@ private fun Dock(apps: List<InstalledApp>, phone: PhoneControl, onOpen: (Install
                     )
                     .semantics { contentDescription = app.label },
                 Alignment.Center,
-            ) { AppGlyph(app, phone, 34.dp) }
+            ) { AppGlyph(app, phone, 30.dp) }
         }
         Box(
             Modifier
                 .size(60.dp)
-                .clip(TileShape)
-                .border(1.5.dp, MaterialTheme.colorScheme.outline, TileShape)
+                .glassBead()
+                .clip(CircleShape)
                 .clickable(role = Role.Button, onClick = onAllApps),
             Alignment.Center,
         ) { Icon(painterResource(R.drawable.ic_up), stringResource(R.string.all_apps), Modifier.size(26.dp)) }
@@ -170,8 +185,8 @@ private fun Dock(apps: List<InstalledApp>, phone: PhoneControl, onOpen: (Install
 internal fun IconTile(icon: Int, label: String, onClick: () -> Unit) = Box(
     Modifier
         .size(HeaderHeight)
-        .clip(RoundedCornerShape(16.dp))
-        .background(MaterialTheme.colorScheme.surfaceContainer)
+        .glassBead()
+        .clip(CircleShape)
         .clickable(role = Role.Button, onClick = onClick),
     Alignment.Center,
 ) { Icon(painterResource(icon), label, Modifier.size(22.dp)) }
