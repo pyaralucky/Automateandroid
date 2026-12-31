@@ -436,4 +436,9 @@
     <string name="car_autostart">If the car connects and this time doesn’t change, the phone is stopping Jarvis in the background. Open Jarvis in the phone’s settings and allow it to start by itself (Autostart) and to use battery in the background.</string>
     <string name="car_app_settings">Jarvis in the phone’s settings</string>
     <string name="car_open">Open car mode now</string>
+    <string name="call_sim">SIM for calls</string>
+    <string name="call_sim_detail">Calls that you make with Jarvis go through this SIM, without the phone asking. If that SIM is missing or switched off, the phone decides. Jarvis only fills in 112 in the phone app, so there the phone always decides.</string>
+    <string name="sim_1">SIM 1</string>
+    <string name="sim_2">SIM 2</string>
+    <string name="sim_phone">Let the phone decide</string>
 </resources>

@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -147,8 +148,25 @@ class CallTest {
         type("call priya", Manifest.permission.READ_CONTACTS)
         assertEquals(emptyList<Any?>(), answers.asked)
         tap("Call")
-        assertEquals(listOf<Any?>(Manifest.permission.CALL_PHONE), answers.asked)
+        assertEquals(listOf(Manifest.permission.CALL_PHONE), (answers.asked.single() as Array<*>).toList())
         assertEquals(listOf("call 111 111"), phone.log)
+    }
+
+    @Test fun `for a chosen SIM it also asks to see the SIMs, and calls even if refused`() {
+        phone.callSim = 1
+        type("call priya", *both)
+        tap("Call")
+        assertEquals(listOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE), (answers.asked.single() as Array<*>).toList())
+        assertEquals(listOf("call 111 111"), phone.log)
+    }
+
+    @Test fun `the SIM is picked in its card`() {
+        phone.callSim = 1
+        compose.setContent { MaterialTheme { SimCard(phone) {} } }
+        compose.onNodeWithText("SIM 1").assertIsSelected()
+        tap("SIM 2")
+        compose.onNodeWithText("SIM 2").assertIsSelected()
+        assertEquals(2, phone.callSim)
     }
 
     @Test fun `the home button closes the card`() {

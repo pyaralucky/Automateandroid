@@ -143,6 +143,9 @@ interface PhoneControl {
      */
     fun call(number: String): Boolean
 
+    /** The SIM that [call] uses: 1, 2 or [PHONE_DECIDES]. Without the phone state permission the phone decides. */
+    var callSim: Int
+
     /** False in a build without the SMS permission. Then only [openSms] can be used. */
     val canSendSms: Boolean
 

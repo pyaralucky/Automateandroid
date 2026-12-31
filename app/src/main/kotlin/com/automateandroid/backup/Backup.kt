@@ -11,7 +11,7 @@ import org.json.JSONObject
 /** What goes into a backup. The Claude key and the recent commands are left out on purpose. */
 private val stores = listOf(
     "people", "places", "ready_messages", "birthdays", "routines", "bills", "playlists", "notes", "expenses",
-    "voice_lessons", "heard_apps", "blocked_apps", "app_use", "voice",
+    "voice_lessons", "heard_apps", "blocked_apps", "app_use", "voice", "calls",
 ) + ListName.entries.map { "list_${it.name.lowercase()}" }
 
 /** Everything the user has told Jarvis, as one text. */

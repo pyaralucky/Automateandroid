@@ -10,6 +10,7 @@ import com.automateandroid.phone.Car
 import com.automateandroid.phone.InstalledApp
 import com.automateandroid.phone.MediaKey
 import com.automateandroid.phone.MissedCall
+import com.automateandroid.phone.PHONE_DECIDES
 import com.automateandroid.phone.PairedDevice
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.PhoneEntry
@@ -41,6 +42,7 @@ class FakePhone(private val contacts: List<PhoneEntry> = emptyList()) : PhoneCon
     override suspend fun findContacts(name: String) = matchContacts(contacts, name)
     override suspend fun findSimilarContacts(name: String) = similarContacts(contacts, name)
     override fun call(number: String) = log.add("call $number")
+    override var callSim = PHONE_DECIDES
     override var canSendSms = true
     var smsResult = SmsResult.Sent
     var whatsAppResult = WhatsAppResult.Opened

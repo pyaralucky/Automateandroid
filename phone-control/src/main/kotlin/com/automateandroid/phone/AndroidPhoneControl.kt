@@ -22,6 +22,7 @@ import android.provider.CallLog
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.MediaStore
 import android.provider.Settings
+import android.telecom.TelecomManager
 import android.telephony.PhoneNumberUtils
 import android.telephony.TelephonyManager
 import java.text.Collator
@@ -49,6 +50,7 @@ class AndroidPhoneControl(context: Context) : PhoneControl {
     private val reminders = Reminders(this.context)
     private val switches = Switches(this.context)
     private val watch = CarWatch(this.context)
+    private val sims = Sims(this.context)
     private val userManager = this.context.getSystemService(UserManager::class.java)
 
     override fun installedApps(): Flow<List<InstalledApp>> = callbackFlow {
@@ -100,8 +102,12 @@ class AndroidPhoneControl(context: Context) : PhoneControl {
     override fun call(number: String): Boolean {
         val allowed = context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
         val action = if (allowed) Intent.ACTION_CALL else Intent.ACTION_DIAL
-        return start(Intent(action, Uri.fromParts("tel", number, null)))
+        val call = Intent(action, Uri.fromParts("tel", number, null))
+        if (allowed) sims.account()?.let { call.putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) }
+        return start(call)
     }
+
+    override var callSim: Int by sims::chosen
 
     override val canSendSms: Boolean by lazy {
         context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)

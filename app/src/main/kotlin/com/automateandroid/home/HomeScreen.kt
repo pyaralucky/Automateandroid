@@ -47,6 +47,7 @@ import com.automateandroid.action.Playlists
 import com.automateandroid.action.PlaylistsCard
 import com.automateandroid.action.ReadyMessages
 import com.automateandroid.action.ReadyMessagesCard
+import com.automateandroid.action.SimCard
 import com.automateandroid.action.rememberPersonActions
 import com.automateandroid.backup.BackupCard
 import com.automateandroid.brain.Agenda
@@ -192,6 +193,7 @@ fun HomeScreen(
     var editingNotes by remember { mutableStateOf(false) }
     var foundNotes by remember { mutableStateOf(emptyList<String>()) }
     var inEmergency by remember { mutableStateOf(false) }
+    var choosingSim by remember { mutableStateOf(false) }
     var settingUpCar by remember { mutableStateOf(false) }
     var inCar by rememberSaveable { mutableStateOf(false) }
     // Car mode that the car started ends with it.
@@ -480,6 +482,7 @@ fun HomeScreen(
         foundNotes = emptyList()
         inEmergency = false
         settingUpCar = false
+        choosingSim = false
         settingUpClaude = false
         settingUpVoice = false
         showingRecent = false
@@ -586,6 +589,7 @@ fun HomeScreen(
     if (editingNotes) NotesCard(notes, onClose = { editingNotes = false })
     if (foundNotes.isNotEmpty()) FoundNotesCard(foundNotes, onClose = { foundNotes = emptyList() })
     if (inEmergency) EmergencyScreen(phone, people.all, onClose = { inEmergency = false })
+    if (choosingSim) SimCard(phone, onClose = { choosingSim = false })
     if (settingUpCar) {
         CarCard(
             phone,
@@ -612,6 +616,7 @@ fun HomeScreen(
             listOf(
                 R.string.emergency to { inEmergency = true },
                 R.string.family to { editingPeople = true },
+                R.string.call_sim to { choosingSim = true },
                 R.string.places to { editingPlaces = true },
                 R.string.ready to { editingReady = true },
                 R.string.birthdays to { editingBirthdays = true },

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ import com.automateandroid.look.Next
 import com.automateandroid.look.RingScreen
 import com.automateandroid.look.RingWords
 import com.automateandroid.look.WideButton
+import com.automateandroid.phone.PHONE_DECIDES
 import com.automateandroid.phone.PhoneControl
 import com.automateandroid.phone.PhoneEntry
 import com.automateandroid.phone.SmsResult
@@ -113,7 +115,7 @@ fun rememberPersonActions(
         waitingOptions = null
         if (!granted) flow.contactsRefused() else if (options != null) scope.launch { flow.start(options) }
     }
-    val askPhone = rememberLauncherForActivityResult(RequestPermission()) {
+    val askPhone = rememberLauncherForActivityResult(RequestMultiplePermissions()) {
         // Also when refused: the phone app then opens with the number filled in.
         agreedNumber?.let(::call)
         agreedNumber = null
@@ -129,11 +131,16 @@ fun rememberPersonActions(
     /** Only after the user has tapped Call or said yes. */
     fun agreedCall(entry: PhoneEntry) {
         flow.close()
-        if (allowed(Manifest.permission.CALL_PHONE)) {
+        // Android asks once for both, as they are one group. The second is for picking the SIM.
+        val needed = listOfNotNull(
+            Manifest.permission.CALL_PHONE,
+            if (phone.callSim == PHONE_DECIDES) null else Manifest.permission.READ_PHONE_STATE,
+        )
+        if (needed.all(::allowed)) {
             call(entry.number)
         } else {
             agreedNumber = entry.number
-            askPhone.launch(Manifest.permission.CALL_PHONE)
+            askPhone.launch(needed.toTypedArray())
         }
     }
 
