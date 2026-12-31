@@ -9,6 +9,7 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -25,6 +26,7 @@ import com.automateandroid.action.Places
 import com.automateandroid.home.BlockedApps
 import com.automateandroid.home.app
 import java.io.File
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -37,7 +39,11 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class BackupTest {
-    @get:Rule val compose = createComposeRule()
+    private val turns = StandardTestDispatcher()
+
+    /** Work done on another thread must wait for its turn. Otherwise it draws while the test is drawing. */
+    @OptIn(ExperimentalTestApi::class)
+    @get:Rule val compose = createComposeRule(turns)
     @get:Rule val folder = TemporaryFolder()
 
     private val context = ApplicationProvider.getApplicationContext<Application>()
@@ -53,10 +59,14 @@ class BackupTest {
         }
     }
 
-    private fun show(file: File) = compose.setContent {
-        CompositionLocalProvider(LocalActivityResultRegistryOwner provides Files(Uri.fromFile(file))) {
-            MaterialTheme { BackupCard(phone, onRestored = { restarts++ }, onClose = {}) }
+    private fun show(file: File) {
+        compose.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides Files(Uri.fromFile(file))) {
+                MaterialTheme { BackupCard(phone, onRestored = { restarts++ }, onClose = {}) }
+            }
         }
+        compose.runOnUiThread { turns.scheduler.runCurrent() }
+        compose.waitForIdle()
     }
 
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
